@@ -95,12 +95,39 @@ compat-layer spec (`tests/spec_vet.c`, all 11 checks passing).
   `docs/04` amended (T11–T14; T6/T7 extended; `_HOT_TIME_BITS` CI
   rungs); `docs/05` stage table reconciled (Q4's kmod rides the
   rebuild stage 6; extensions inserted as stage 4; retirement now
-  stage 9, making Q7's "stage 9" reference literal); stage references
+  stage 9, making Q7's reference literal); stage references
   in `docs/01` and `scripts/host-audit.sh` updated to the reconciled
   numbering (the 2026-10-21 audit snapshot in `docs/01` keeps the old
   wording as a historical record). No code changed in this step —
   implementation order is in `docs/08`; its worked examples must be
   numerically vetted when the code lands (the R12 lesson).
+- Stage 5 (2026-10-30): storage migrations landed per the normative
+  `docs/09-storage-migration.md` (docs first — the Q9 rule; its worked
+  example was vetted byte-exact by `tests/test_migrate.c`, the R12
+  lesson applied to a tool spec). `tools/hotmigrate` (E3):
+  bin32/u32/text/text32 inputs → storage v2 words, era resolution via
+  `--era`/inclusive `--lower/--upper` (R4, per-entry, all-or-nothing
+  M2), verify-then-commit (M3), backup-by-rename (M4), no-clobber
+  (M5), restore incl. crash-window recovery (M6/M10), already-HOT
+  detection (M7), loud text (M8), determinism (M9); exit codes
+  0/1/2/3. One tool defect found and fixed during bring-up: the
+  storage-validity probe assumed `hot_store_v2_decode_words` reports
+  the entry count on `-HOT_ENOSPC` — it does not (the count is only
+  written on success); the probe now reads the always-LE header count
+  field (X9). Audit scripts (T16): `scripts/fs-audit.sh` (E1,
+  per-mount docs/01 classification), `scripts/schema-audit.sh` (E2,
+  TIMESTAMP/INT-epoch findings, awk state machine written without
+  gawk-only regex flags for mawk portability),
+  `scripts/archive-audit.sh` (E4, magic probes + a real tar header
+  walk to find pax `x`/`g` entries — classifies only, never
+  extracts). Tests: T15 66/66 on x86_64 and on i686 (the i686 leg
+  builds the tool `-m32` and drives it via `HOTMIGRATE`); T16
+  self-tests 14+8+9 assertions, all green; cast gate extended over
+  `tools/` (caught one ternary-shaped false positive on a
+  `hot_time_t` declaration, restructured); clang-tidy clean. CI:
+  23 ok / 1 skip / 0 fail. Housekeeping: a stray committed binary
+  (`tests/test_ext`) was untracked and `.gitignore` completed for the
+  new build outputs.
 
 ## Remaining weaknesses
 
