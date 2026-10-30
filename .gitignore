@@ -9,4 +9,8 @@ tests/golden_hot
 tests/fuzz_hot
 tests/test_wire
 tests/test_store
+tests/test_ext
+tests/test_rungs
+tests/test_migrate
 tests/fuzz_ext
+tools/hotmigrate

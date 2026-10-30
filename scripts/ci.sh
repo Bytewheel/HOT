@@ -36,7 +36,7 @@ rm -rf "$t"
 step "A5 matrix leg: x86_64 native + A1, ASan/UBSan fuzz"
 make clean >/dev/null 2>&1
 if make check >/tmp/opencode/check.out 2>&1; then
-  ok "make check (63+166+104+44 checks + vet + golden + 2x fuzz 1e6)"
+  ok "make check (63+166+104+44+66 checks + vet + golden + 2x fuzz 1e6 + T15 migration)"
 else
   tail -5 /tmp/opencode/check.out
   bad "make check"
@@ -97,6 +97,14 @@ if cc -m32 -D_TIME_BITS=64 -D_FILE_OFFSET_BITS=64 -x c -o "$d/probe" - <<< 'int 
       bad "i686 rung $r (_HOT_TIME_BITS=$r ladder)"
     fi
   done
+  if cc -m32 -std=c11 $W -O2 $A1 -D_HOT_TIME_BITS=2 -o "$d/hotmigrate32" \
+       tools/hotmigrate.c src/hot.c src/hotwire.c src/hotstore.c src/hotext.c \
+     && cc -m32 -std=c11 $W -O2 $A1 -o "$d/test_migrate32" tests/test_migrate.c \
+     && HOTMIGRATE="$d/hotmigrate32" "$d/test_migrate32" >/dev/null 2>&1; then
+    ok "i686 test_migrate (T15 drives i686 hotmigrate)"
+  else
+    bad "i686 test_migrate"
+  fi
   if cc -m32 -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -O2 $A1 -o "$d/fuzz32" tests/fuzz_hot.c src/hot.c src/hotwire.c src/hotstore.c 2>/dev/null \
       && ASAN_OPTIONS=detect_leaks=0 "$d/fuzz32" 100000 >/dev/null 2>&1; then
     ok "i686 fuzz ASan/UBSan (1e5)"
@@ -117,7 +125,7 @@ rm -rf "$d"
 step "A3 typed coverage: clang-tidy bugprone-narrowing-conversions"
 if command -v clang-tidy >/dev/null 2>&1; then
   if clang-tidy --checks='-*,bugprone-narrowing-conversions' --warnings-as-errors='*' \
-       src/hot.c src/hotwire.c src/hotstore.c src/hotext.c tools/hotmigrate.c tests/test_hot.c tests/test_wire.c tests/test_store.c tests/test_ext.c tests/test_rungs.c tests/fuzz_hot.c tests/fuzz_ext.c tests/golden_hot.c -- \
+       src/hot.c src/hotwire.c src/hotstore.c src/hotext.c tools/hotmigrate.c tests/test_hot.c tests/test_wire.c tests/test_store.c tests/test_ext.c tests/test_migrate.c tests/test_rungs.c tests/fuzz_hot.c tests/fuzz_ext.c tests/golden_hot.c -- \
        -std=c11 -D_HOT_TIME_BITS=2 $A1 >/tmp/opencode/tidy.out 2>&1; then
     ok "clang-tidy clean"
   else
