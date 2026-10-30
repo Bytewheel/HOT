@@ -9,3 +9,4 @@ tests/golden_hot
 tests/fuzz_hot
 tests/test_wire
 tests/test_store
+tests/fuzz_ext

@@ -54,10 +54,16 @@ if cc -m32 -D_TIME_BITS=64 -D_FILE_OFFSET_BITS=64 -x c -o "$d/probe" - <<< 'int 
     fi
   done
   if cc -m32 -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -O2 $A1 -o "$d/fuzz32" tests/fuzz_hot.c src/hot.c src/hotwire.c src/hotstore.c 2>/dev/null \
-     && ASAN_OPTIONS=detect_leaks=0 "$d/fuzz32" 100000 >/dev/null 2>&1; then
+      && ASAN_OPTIONS=detect_leaks=0 "$d/fuzz32" 100000 >/dev/null 2>&1; then
     ok "i686 fuzz ASan/UBSan (1e5)"
   else
     skip "i686 sanitized fuzz (asan multilib absent?)"
+  fi
+  if cc -m32 -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -O2 $A1 -D_HOT_TIME_BITS=2 -o "$d/fuzz_ext32" tests/fuzz_ext.c src/hot.c src/hotext.c 2>/dev/null \
+      && ASAN_OPTIONS=detect_leaks=0 "$d/fuzz_ext32" 100000 >/dev/null 2>&1; then
+    ok "i686 fuzz_ext ASan/UBSan (1e5, 12/16-byte records)"
+  else
+    skip "i686 sanitized fuzz_ext (asan multilib absent?)"
   fi
 else
   skip "i686 leg: no -m32 toolchain on this host"
@@ -67,7 +73,7 @@ rm -rf "$d"
 step "A3 typed coverage: clang-tidy bugprone-narrowing-conversions"
 if command -v clang-tidy >/dev/null 2>&1; then
   if clang-tidy --checks='-*,bugprone-narrowing-conversions' --warnings-as-errors='*' \
-       src/hot.c src/hotwire.c src/hotstore.c src/hotext.c tests/test_hot.c tests/test_wire.c tests/test_store.c tests/test_ext.c tests/fuzz_hot.c tests/golden_hot.c -- \
+       src/hot.c src/hotwire.c src/hotstore.c src/hotext.c tests/test_hot.c tests/test_wire.c tests/test_store.c tests/test_ext.c tests/fuzz_hot.c tests/fuzz_ext.c tests/golden_hot.c -- \
        -std=c11 -D_HOT_TIME_BITS=2 $A1 >/tmp/opencode/tidy.out 2>&1; then
     ok "clang-tidy clean"
   else

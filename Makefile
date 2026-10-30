@@ -11,7 +11,7 @@ SANFLAGS   = -fsanitize=address,undefined -fno-sanitize-recover=all
 LIB   = libhotcompat.a
 OBJS  = src/hot.o src/hotwire.o src/hotstore.o src/hotext.o
 BINS  = tests/test_hot tests/spec_vet tests/golden_hot tests/fuzz_hot \
-        tests/test_wire tests/test_store tests/test_ext
+        tests/test_wire tests/test_store tests/test_ext tests/fuzz_ext
 
 all: $(LIB) $(BINS)
 
@@ -56,8 +56,16 @@ tests/fuzz_hot: tests/fuzz_hot.c src/hot.c include/hot/time.h
 	$(CC) -std=c11 $(WARN) $(SANFLAGS) $(CFLAGS) $(HOTFLAGS) $(CPPFLAGS) \
 	    -o $@ tests/fuzz_hot.c src/hot.c
 
-fuzz: tests/fuzz_hot
+# T3 extension: 12/16-byte record fuzz, rung-2 ext surface (docs/08)
+tests/fuzz_ext: tests/fuzz_ext.c src/hot.c src/hotext.c \
+               include/hot/ext.h include/hot/time.h
+	$(CC) -std=c11 $(WARN) $(SANFLAGS) $(CFLAGS) $(HOTFLAGS) \
+	    -D_HOT_TIME_BITS=2 $(CPPFLAGS) -o $@ tests/fuzz_ext.c src/hot.c \
+	    src/hotext.c
+
+fuzz: tests/fuzz_hot tests/fuzz_ext
 	ASAN_OPTIONS=detect_leaks=0 ./tests/fuzz_hot
+	ASAN_OPTIONS=detect_leaks=0 ./tests/fuzz_ext
 
 golden: tests/golden_hot
 	./tests/golden_hot
@@ -79,6 +87,7 @@ check: all
 	./tests/test_ext
 	./tests/golden_hot
 	ASAN_OPTIONS=detect_leaks=0 ./tests/fuzz_hot
+	ASAN_OPTIONS=detect_leaks=0 ./tests/fuzz_ext
 
 clean:
 	rm -f $(LIB) $(OBJS) $(BINS)
