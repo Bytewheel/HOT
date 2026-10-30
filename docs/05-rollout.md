@@ -10,7 +10,7 @@
 | 3 | Format bumps: wire v2 + storage width/version headers behind version negotiation (D3, D5, E3, F1, G2) | dual-stack window |
 | 4 | Extensions per `docs/08`: subsecond (ns/as) records, deep-past class, byte-order opt-in — `hot_word` API (`include/hot/ext.h`), wire v3 + CAPS, storage v2 (D3, D5, F1, G2); tests T11–T14. Docs 2026-10-28 (Q9); implementation landed 2026-10-30 | dual-stack window |
 | 5 | Storage migrations (E1–E4) with backup/restore scripts (normative `docs/09`) — landed 2026-10-30: `tools/hotmigrate` (M1–M10) + `scripts/fs-audit.sh`/`schema-audit.sh`/`archive-audit.sh`; tests T15/T16 | backed up |
-| 6 | Kernel modules `kmod/hot_time` (B1–B3, Q4); rebuild/replace 32-bit binaries (A4, C1); contain irreducibles behind translating proxies (F4) | per artifact |
+| 6 | Kernel modules `kmod/hot_time` (B1–B3, Q4; normative: `docs/10`); rebuild/replace 32-bit binaries (A4, C1); contain irreducibles behind translating proxies (F4) | per artifact |
 | 7 | Quarterly 2038 GameDay (T1, T5 full-dress) until GA | n/a |
 | 8 | GA: monitoring G3 armed; any compat activation is an incident | monitored |
 | 9 | Post-GA: retire v1 endpoints and legacy binaries; era state becomes read-mostly | staged |

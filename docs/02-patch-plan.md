@@ -22,6 +22,9 @@ system is already 64-bit there (see `docs/00-scope.md`).
 
 ## B. Kernel-side (active — Q4 decided yes, 2026-10-22: ByteWheel ships kernel modules/patches)
 
+Normative module rules and ABI for this class: `docs/10-kernel-time.md`
+(stage 6).
+
 | ID | patch | applies | notes | validation |
 |----|-------|---------|-------|------------|
 | B1 | Replace `get_seconds()` / `do_gettimeofday()` with `ktime_get_real_seconds()` / `ktime_get_*()` | all kernels we ship | Legacy 32-bit in-kernel time interfaces are deprecated/removed on recent kernels. | V-B1 |

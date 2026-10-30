@@ -20,6 +20,7 @@
 | T14 | v3 negotiation matrix (`docs/08`) | HELLO→CAPS exchange: level/BE min-selection, v1/v2 fallback, frame-vs-session mismatch, reserved flags (non-vacuous caps, per R15), fixed-width rule | full matrix green; every violation loud |
 | T15 | storage migration (`docs/09`, E3) | `tools/hotmigrate` driven by `tests/test_migrate.c`: format × era-mode × byte-order round-trips; worked example byte-exact; all-or-nothing refusal (PATH untouched, exit 2); restore byte-identity; already-HOT no-op; M5/M7 refusals; determinism | every case green; every violation loud with PATH untouched |
 | T16 | audit self-tests (E1/E2/E4, `docs/09`) | `--self-test` of `fs-audit.sh` / `schema-audit.sh` / `archive-audit.sh` against committed fixtures | expected classification for every fixture case |
+| T17 | kmod ABI rig (`docs/10`, B1–B3) | `tests/test_kmod.c` compiles `kmod/hot_time_core.c` + `include/hot/kmod.h` as userspace, x86_64 + i686 (`-m32`): command values exact (`0x80084801`/`0x80104802`/`0x80184803`); payload sizes/offsets static-asserted (width-independent); `GET32` success at `0x7FFFFFFF` (incl. µs truncation, negative seconds) and `-EOVERFLOW` at `0x80000000` with buffer untouched; `GET64` wrap-crossing round-trip; status line byte-exact for the worked rows at both widths, agreeing with `GETSTATUS`; unknown magic/nr/dir/size refused; era agrees with `hot_era_of` | every case green on both legs; module builds where kernel headers exist (SKIP-safe elsewhere) |
 
 ## Harness
 
@@ -39,7 +40,7 @@
 | patch classes | exercised by |
 |---------------|--------------|
 | A1–A6 | V-A1/A5 in CI matrix; T10 |
-| B1–B3 | V-B1/B2 review gate; V-B3 via 32-bit module test rig |
+| B1–B3 | `scripts/kmod-gate.sh` (V-B1/B2) + T17 rig incl. i686 leg (V-B3) |
 | C1–C3 | V-C1 artifact manifest; T1 (V-C3 boundary years) |
 | D1–D6 | V-A3 gate, T1, T3; V-D6 via wtmp fixture |
 | E1–E4 | T10 + T15/T16 + per-format round-trips (T6/T7) |
