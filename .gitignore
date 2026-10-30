@@ -15,3 +15,11 @@ tests/test_migrate
 tests/test_kmod
 tests/fuzz_ext
 tools/hotmigrate
+kmod/*.ko
+kmod/*.mod
+kmod/*.mod.[co]
+kmod/.*.cmd
+kmod/.*.o
+kmod/Module.symvers
+kmod/modules.order
+kmod/.tmp_versions/

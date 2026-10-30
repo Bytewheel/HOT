@@ -72,6 +72,18 @@ else
 fi
 rm -rf "$t"
 
+step "V-B module build: make kmod (docs/10; SKIP-safe without kernel headers)"
+if make kmod >/tmp/opencode/kmod.out 2>&1; then
+  if grep -q '^kmod: SKIP' /tmp/opencode/kmod.out; then
+    skip "kmod module build (no kernel headers on this host)"
+  else
+    ok "make kmod (hot_time.ko built: wrapper + core)"
+  fi
+else
+  tail -5 /tmp/opencode/kmod.out
+  bad "make kmod"
+fi
+
 step "A5 matrix leg: x86_64 native + A1, ASan/UBSan fuzz"
 make clean >/dev/null 2>&1
 if make check >/tmp/opencode/check.out 2>&1; then

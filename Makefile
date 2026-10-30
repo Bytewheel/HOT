@@ -89,6 +89,19 @@ golden: tests/golden_hot
 golden-update: tests/golden_hot
 	./tests/golden_hot --update
 
+# docs/10 step 4: the module builds only where kernel headers exist
+# (/lib/modules/$(uname -r)/build); hosts without them SKIP, exactly
+# like the cross-arch CI legs (docs/04). Loading and smoke-testing on
+# real hardware is fleet/GameDay work (stage 7).
+KDIR ?= /lib/modules/$(shell uname -r)/build
+
+kmod:
+	@if [ -d "$(KDIR)" ]; then \
+	    $(MAKE) -C "$(KDIR)" M="$(CURDIR)/kmod" modules; \
+	else \
+	    printf 'kmod: SKIP (no kernel headers at %s)\n' "$(KDIR)"; \
+	fi
+
 gate:
 	scripts/cast-gate.sh src include tests tools kmod
 	scripts/kmod-gate.sh kmod include/hot/kmod.h
@@ -110,5 +123,8 @@ check: all
 
 clean:
 	rm -f $(LIB) $(OBJS) $(BINS)
+	rm -f kmod/*.o kmod/*.ko kmod/*.mod kmod/*.mod.[co] kmod/.*.cmd kmod/.*.o \
+	      kmod/Module.symvers kmod/modules.order
+	rm -rf kmod/.tmp_versions
 
-.PHONY: all check clean fuzz golden golden-update gate ci
+.PHONY: all check clean fuzz golden golden-update gate ci kmod
