@@ -42,6 +42,16 @@ else
   bad "make check"
 fi
 
+step "E1/E2/E4 audit script self-tests (T16, docs/09)"
+for s in fs-audit.sh schema-audit.sh archive-audit.sh; do
+  if scripts/"$s" --self-test >/tmp/opencode/"$s".out 2>&1; then
+    ok "$s --self-test"
+  else
+    tail -5 /tmp/opencode/"$s".out
+    bad "$s --self-test"
+  fi
+done
+
 step "A5 extensions legs: _HOT_TIME_BITS rungs 0/1/2, x86_64 (docs/08 X11)"
 d=$(mktemp -d)
 for r in 0 1 2; do
