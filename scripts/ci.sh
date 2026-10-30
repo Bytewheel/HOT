@@ -16,8 +16,8 @@ A1="-D_TIME_BITS=64 -D_FILE_OFFSET_BITS=64 -Iinclude"
 W="-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion"
 
 step "A3 cast gate"
-if scripts/cast-gate.sh src include tests; then
-  ok "cast gate over src include tests"
+if scripts/cast-gate.sh src include tests tools; then
+  ok "cast gate over src include tests tools"
 else
   bad "cast gate over src include tests"
 fi
@@ -117,7 +117,7 @@ rm -rf "$d"
 step "A3 typed coverage: clang-tidy bugprone-narrowing-conversions"
 if command -v clang-tidy >/dev/null 2>&1; then
   if clang-tidy --checks='-*,bugprone-narrowing-conversions' --warnings-as-errors='*' \
-       src/hot.c src/hotwire.c src/hotstore.c src/hotext.c tests/test_hot.c tests/test_wire.c tests/test_store.c tests/test_ext.c tests/test_rungs.c tests/fuzz_hot.c tests/fuzz_ext.c tests/golden_hot.c -- \
+       src/hot.c src/hotwire.c src/hotstore.c src/hotext.c tools/hotmigrate.c tests/test_hot.c tests/test_wire.c tests/test_store.c tests/test_ext.c tests/test_rungs.c tests/fuzz_hot.c tests/fuzz_ext.c tests/golden_hot.c -- \
        -std=c11 -D_HOT_TIME_BITS=2 $A1 >/tmp/opencode/tidy.out 2>&1; then
     ok "clang-tidy clean"
   else

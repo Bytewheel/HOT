@@ -11,7 +11,8 @@ SANFLAGS   = -fsanitize=address,undefined -fno-sanitize-recover=all
 LIB   = libhotcompat.a
 OBJS  = src/hot.o src/hotwire.o src/hotstore.o src/hotext.o
 BINS  = tests/test_hot tests/spec_vet tests/golden_hot tests/fuzz_hot \
-        tests/test_wire tests/test_store tests/test_ext tests/fuzz_ext
+        tests/test_wire tests/test_store tests/test_ext tests/fuzz_ext \
+        tools/hotmigrate
 
 all: $(LIB) $(BINS)
 
@@ -46,6 +47,10 @@ tests/test_store: tests/test_store.c $(LIB) include/hot/store.h include/hot/time
 tests/test_ext: tests/test_ext.c $(LIB) include/hot/ext.h include/hot/time.h
 	$(CC) $(ALL_CFLAGS) -D_HOT_TIME_BITS=2 $(CPPFLAGS) -o $@ tests/test_ext.c $(LIB)
 
+# stage-5 migration tool (docs/09); rung-2 surface like the storage tests
+tools/hotmigrate: tools/hotmigrate.c $(LIB) include/hot/store.h include/hot/time.h
+	$(CC) $(ALL_CFLAGS) -D_HOT_TIME_BITS=2 $(CPPFLAGS) -o $@ tools/hotmigrate.c $(LIB)
+
 tests/spec_vet: tests/spec_vet.c
 	$(CC) -std=c11 $(WARN) $(CFLAGS) $(CPPFLAGS) -o $@ $<
 
@@ -74,7 +79,7 @@ golden-update: tests/golden_hot
 	./tests/golden_hot --update
 
 gate:
-	scripts/cast-gate.sh src include tests
+	scripts/cast-gate.sh src include tests tools
 
 ci:
 	scripts/ci.sh
