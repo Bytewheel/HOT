@@ -18,6 +18,8 @@
 | T12 | deep-past records (`docs/08`) | bias round-trip over [−2^62, 2^62) boundaries ±1; class/compat mutual exclusion; 8-byte surfaces refuse pre-1970 untagged (`-HOT_ERANGE`); intra-class ordering; cross-class via conversion | exact seconds recovery; every contradiction rejected loudly |
 | T13 | byte order (`docs/08`) | storage v2 + wire v3 golden bytes in LE and BE; scaffolding-stays-LE checks; BE sent to an LE-only peer refused | byte-exact fixtures; no silent order flip |
 | T14 | v3 negotiation matrix (`docs/08`) | HELLO→CAPS exchange: level/BE min-selection, v1/v2 fallback, frame-vs-session mismatch, reserved flags (non-vacuous caps, per R15), fixed-width rule | full matrix green; every violation loud |
+| T15 | storage migration (`docs/09`, E3) | `tools/hotmigrate` driven by `tests/test_migrate.c`: format × era-mode × byte-order round-trips; worked example byte-exact; all-or-nothing refusal (PATH untouched, exit 2); restore byte-identity; already-HOT no-op; M5/M7 refusals; determinism | every case green; every violation loud with PATH untouched |
+| T16 | audit self-tests (E1/E2/E4, `docs/09`) | `--self-test` of `fs-audit.sh` / `schema-audit.sh` / `archive-audit.sh` against committed fixtures | expected classification for every fixture case |
 
 ## Harness
 
@@ -40,7 +42,7 @@
 | B1–B3 | V-B1/B2 review gate; V-B3 via 32-bit module test rig |
 | C1–C3 | V-C1 artifact manifest; T1 (V-C3 boundary years) |
 | D1–D6 | V-A3 gate, T1, T3; V-D6 via wtmp fixture |
-| E1–E4 | T10 + per-format round-trips (T6/T7) |
+| E1–E4 | T10 + T15/T16 + per-format round-trips (T6/T7) |
 | F1–F5 | T5, T9 |
 | G1–G4 | T2, T3, T6, T7; V-G4 negative tests in T5 |
 | `docs/08` X-rules (extensions) | T11–T14; T6/T7 extended |

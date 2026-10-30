@@ -49,6 +49,9 @@ system is already 64-bit there (see `docs/00-scope.md`).
 
 ## E. Storage and data
 
+Normative migration contract and audit-script specs for this class:
+`docs/09-storage-migration.md` (stage 5).
+
 | ID | patch | applies | notes | validation |
 |----|-------|---------|-------|------------|
 | E1 | Filesystem matrix: no 2038-limited filesystem on any host hot path | all | See table in `docs/01`. ext2/ext3 (2038), vfat (2107), squashfs (2106) are limited; ext4/XFS/Btrfs/F2FS are wide. NFS/CIFS: audit servers. | V-E1 |
