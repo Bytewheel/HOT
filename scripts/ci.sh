@@ -42,6 +42,41 @@ else
   bad "make check"
 fi
 
+step "A5 extensions legs: _HOT_TIME_BITS rungs 0/1/2, x86_64 (docs/08 X11)"
+d=$(mktemp -d)
+for r in 0 1 2; do
+  case $r in
+    0) lvl="seconds only";;
+    1) lvl="+ nanoseconds";;
+    2) lvl="+ attoseconds";;
+  esac
+  if cc -std=c11 $W -O2 $A1 -D_HOT_TIME_BITS=$r -o "$d/rung$r" \
+       tests/test_rungs.c src/hot.c src/hotext.c \
+       && "$d/rung$r" >"$d/rung$r.out" 2>&1; then
+    ok "x86_64 rung $r ($lvl)"
+  else
+    tail -5 "$d/rung$r.out" 2>/dev/null
+    bad "x86_64 rung $r ($lvl)"
+  fi
+done
+rm -rf "$d"
+
+step "X11 ladder gating: rung-N surface absent below rung N"
+t=$(mktemp -d)
+printf '#include "hot/ext.h"\nint main(void)\n{\n    hot_word_ns r;\n    return hot_word_ns_plain(0, 0, &r);\n}\n' > "$t/r0.c"
+if cc -std=c11 -Iinclude -D_HOT_TIME_BITS=0 -o "$t/r0" "$t/r0.c" >/dev/null 2>&1; then
+  bad "hot_word_ns surface visible at rung 0"
+else
+  ok "hot_word_ns surface hidden at rung 0"
+fi
+printf '#include "hot/ext.h"\nint main(void)\n{\n    hot_word_as r;\n    return hot_word_as_plain(0, 0, 0, &r);\n}\n' > "$t/r1.c"
+if cc -std=c11 -Iinclude -D_HOT_TIME_BITS=1 -o "$t/r1" "$t/r1.c" >/dev/null 2>&1; then
+  bad "hot_word_as surface visible at rung 1"
+else
+  ok "hot_word_as surface hidden at rung 1"
+fi
+rm -rf "$t"
+
 step "A5 matrix leg: i686 via -m32 + A1"
 d=$(mktemp -d)
 if cc -m32 -D_TIME_BITS=64 -D_FILE_OFFSET_BITS=64 -x c -o "$d/probe" - <<< 'int main(void){return 0;}' >/dev/null 2>&1; then
@@ -51,6 +86,15 @@ if cc -m32 -D_TIME_BITS=64 -D_FILE_OFFSET_BITS=64 -x c -o "$d/probe" - <<< 'int 
       ok "i686 $t"
     else
       bad "i686 $t"
+    fi
+  done
+  for r in 0 1 2; do
+    if cc -m32 -std=c11 $W -O2 $A1 -D_HOT_TIME_BITS=$r -o "$d/rung$r" \
+         tests/test_rungs.c src/hot.c src/hotext.c \
+         && "$d/rung$r" >/dev/null 2>&1; then
+      ok "i686 rung $r (_HOT_TIME_BITS=$r ladder)"
+    else
+      bad "i686 rung $r (_HOT_TIME_BITS=$r ladder)"
     fi
   done
   if cc -m32 -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -O2 $A1 -o "$d/fuzz32" tests/fuzz_hot.c src/hot.c src/hotwire.c src/hotstore.c 2>/dev/null \
@@ -73,7 +117,7 @@ rm -rf "$d"
 step "A3 typed coverage: clang-tidy bugprone-narrowing-conversions"
 if command -v clang-tidy >/dev/null 2>&1; then
   if clang-tidy --checks='-*,bugprone-narrowing-conversions' --warnings-as-errors='*' \
-       src/hot.c src/hotwire.c src/hotstore.c src/hotext.c tests/test_hot.c tests/test_wire.c tests/test_store.c tests/test_ext.c tests/fuzz_hot.c tests/fuzz_ext.c tests/golden_hot.c -- \
+       src/hot.c src/hotwire.c src/hotstore.c src/hotext.c tests/test_hot.c tests/test_wire.c tests/test_store.c tests/test_ext.c tests/test_rungs.c tests/fuzz_hot.c tests/fuzz_ext.c tests/golden_hot.c -- \
        -std=c11 -D_HOT_TIME_BITS=2 $A1 >/tmp/opencode/tidy.out 2>&1; then
     ok "clang-tidy clean"
   else
