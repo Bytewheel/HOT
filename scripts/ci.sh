@@ -36,7 +36,7 @@ rm -rf "$t"
 step "A5 matrix leg: x86_64 native + A1, ASan/UBSan fuzz"
 make clean >/dev/null 2>&1
 if make check >/tmp/opencode/check.out 2>&1; then
-  ok "make check (63+34 checks + vet + golden + fuzz 1e6)"
+  ok "make check (63+166+104+44 checks + vet + golden + 2x fuzz 1e6)"
 else
   tail -5 /tmp/opencode/check.out
   bad "make check"
