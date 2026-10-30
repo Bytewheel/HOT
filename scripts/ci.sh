@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# HOT CI entry point: A3 cast gate + A5 matrix legs runnable on this
-# host (x86_64 native; i686 via -m32 with A1 flags). Cross-arch legs
-# (armv7, aarch64) run in the CI provider and are SKIPped here
-# (docs/04-validation.md).
+# HOT CI entry point: A3 cast gate (+ V-B1/B2 kmod gate, docs/10) +
+# A5 matrix legs runnable on this host (x86_64 native; i686 via -m32
+# with A1 flags). Cross-arch legs (armv7, aarch64) run in the CI
+# provider and are SKIPped here (docs/04-validation.md).
 set -u
 cd "$(dirname "$0")/.."
 
@@ -16,20 +16,59 @@ A1="-D_TIME_BITS=64 -D_FILE_OFFSET_BITS=64 -Iinclude"
 W="-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion"
 
 step "A3 cast gate"
-if scripts/cast-gate.sh src include tests tools; then
-  ok "cast gate over src include tests tools"
+if scripts/cast-gate.sh src include tests tools kmod; then
+  ok "cast gate over src include tests tools kmod"
 else
-  bad "cast gate over src include tests"
+  bad "cast gate over src include tests tools kmod"
 fi
 
 step "A3 cast gate self-test (planted violations)"
 t=$(mktemp -d)
 mkdir -p "$t/src"
-printf 'uint32_t x = (uint32_t)now;\ntime_t f : 32;\n' > "$t/src/bad.c"
+printf 'uint32_t x = (uint32_t)now;\nu32 y = (u32)now;\ntime_t f : 32;\n' > "$t/src/bad.c"
 if scripts/cast-gate.sh "$t" >/dev/null 2>&1; then
-  bad "planted narrowing cast + bitfield not caught"
+  bad "planted narrowing cast (incl. kernel alias) + bitfield not caught"
 else
-  ok "planted narrowing cast + bitfield caught"
+  ok "planted narrowing cast (incl. kernel alias) + bitfield caught"
+fi
+rm -rf "$t"
+
+step "V-B1/B2 kmod gate (docs/10)"
+if scripts/kmod-gate.sh kmod include/hot/kmod.h; then
+  ok "kmod gate over kmod include/hot/kmod.h"
+else
+  bad "kmod gate over kmod include/hot/kmod.h"
+fi
+
+step "V-B1/B2 kmod gate self-test (planted violations + allowed idioms)"
+t=$(mktemp -d)
+mkdir -p "$t/kmod"
+cat > "$t/kmod/bad.c" <<'EOF'
+#include <linux/time.h>
+time_t legacy_now(void) { return get_seconds(); }
+void fill_tv(struct timeval *tv) { do_gettimeofday(tv); }
+void fill_ts(struct timespec *ts) { getnstimeofday(ts); }
+struct timespec now_ts(void) { return current_kernel_time(); }
+void fill_ts64(struct timespec64 *ts) { getnstimeofday64(ts); }
+EOF
+if scripts/kmod-gate.sh "$t" >/dev/null 2>&1; then
+  bad "planted legacy calls (K1) + width-varying ABI types (K2) not caught"
+else
+  ok "planted legacy calls (K1) + width-varying ABI types (K2) caught"
+fi
+rm -f "$t/kmod/bad.c"
+cat > "$t/kmod/good.c" <<'EOF'
+#include <linux/time64.h>
+time64_t a(void) { return ktime_get_real_seconds(); }
+void b(struct timespec64 *ts) { ktime_get_real_ts64(ts); }
+struct timespec64 c(void) { return current_kernel_time64(); }
+u32 d(void) { return 0; }
+time_t escaped(void) { return 0; } /* hot-kmod-gate: allow */
+EOF
+if scripts/kmod-gate.sh "$t" >/dev/null 2>&1; then
+  ok "allowed 64-bit idioms pass clean (incl. escape marker)"
+else
+  bad "allowed 64-bit idioms flagged"
 fi
 rm -rf "$t"
 

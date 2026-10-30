@@ -90,7 +90,8 @@ golden-update: tests/golden_hot
 	./tests/golden_hot --update
 
 gate:
-	scripts/cast-gate.sh src include tests tools
+	scripts/cast-gate.sh src include tests tools kmod
+	scripts/kmod-gate.sh kmod include/hot/kmod.h
 
 ci:
 	scripts/ci.sh

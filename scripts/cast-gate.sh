@@ -3,9 +3,11 @@
 # bitfields. Sanctioned legacy-boundary truncations carry the inline
 # marker "hot-cast-gate: allow". Greppable idioms only; typed coverage
 # is clang-tidy bugprone-narrowing-conversions (scripts/ci.sh).
+# Kernel width aliases u32/s32/u64 are included per docs/10 (V-B1/B2):
+# u32/s32 narrow, and (u64) of a signed time value wraps.
 set -u
 
-CAST_RE='\([[:space:]]*(u?int(8|16|32)_t|unsigned([[:space:]]+(int|short))?|signed([[:space:]]+(int|short))?|int|short)[[:space:]]*\)'
+CAST_RE='\([[:space:]]*(u?int(8|16|32)_t|u32|s32|u64|unsigned([[:space:]]+(int|short))?|signed([[:space:]]+(int|short))?|int|short)[[:space:]]*\)'
 TIME_RE='\b(time_t|hot_time_t|tv_sec|now|seconds|epoch|mtime|atime|ctime|stamp|boottime)\b'
 BITFIELD_RE='\b(time_t|hot_time_t)\b[^;{}]*:[[:space:]]*[0-9]+'
 
