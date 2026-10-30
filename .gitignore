@@ -12,5 +12,6 @@ tests/test_store
 tests/test_ext
 tests/test_rungs
 tests/test_migrate
+tests/test_kmod
 tests/fuzz_ext
 tools/hotmigrate

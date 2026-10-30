@@ -12,7 +12,7 @@ LIB   = libhotcompat.a
 OBJS  = src/hot.o src/hotwire.o src/hotstore.o src/hotext.o
 BINS  = tests/test_hot tests/spec_vet tests/golden_hot tests/fuzz_hot \
         tests/test_wire tests/test_store tests/test_ext tests/fuzz_ext \
-        tests/test_migrate tools/hotmigrate
+        tests/test_migrate tests/test_kmod tools/hotmigrate
 
 all: $(LIB) $(BINS)
 
@@ -55,6 +55,13 @@ tools/hotmigrate: tools/hotmigrate.c $(LIB) include/hot/store.h include/hot/time
 tests/test_migrate: tests/test_migrate.c
 	$(CC) $(ALL_CFLAGS) $(CPPFLAGS) -o $@ tests/test_migrate.c
 
+# T17 kmod ABI rig (docs/10): dual-mode header + pure core compiled as
+# plain userspace; src/hot.c linked for the era cross-check (item 7)
+tests/test_kmod: tests/test_kmod.c kmod/hot_time_core.c src/hot.c \
+                 include/hot/kmod.h include/hot/time.h
+	$(CC) $(ALL_CFLAGS) $(CPPFLAGS) -o $@ tests/test_kmod.c \
+	    kmod/hot_time_core.c src/hot.c
+
 tests/spec_vet: tests/spec_vet.c
 	$(CC) -std=c11 $(WARN) $(CFLAGS) $(CPPFLAGS) -o $@ $<
 
@@ -95,6 +102,7 @@ check: all
 	./tests/test_store
 	./tests/test_ext
 	./tests/test_migrate
+	./tests/test_kmod
 	./tests/golden_hot
 	ASAN_OPTIONS=detect_leaks=0 ./tests/fuzz_hot
 	ASAN_OPTIONS=detect_leaks=0 ./tests/fuzz_ext
