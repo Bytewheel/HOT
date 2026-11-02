@@ -15,7 +15,7 @@ since no local probe can answer them.
 | 3 | C library | `_TIME_BITS=64` support | glibc ≥ 2.34 or musl ≥ 1.2.0 |
 | 4 | `sizeof(time_t)` | actual compiled width of the default toolchain | 8 |
 | 5 | `_TIME_BITS=64` probe | libc honors the macro (`__TIME_BITS__ == 64`) | honored |
-| 6 | 32-bit userspace artifacts | binaries that cannot be fixed in place | none, or inventoried for stage 6 |
+| 6 | 32-bit userspace artifacts | binaries that cannot be fixed in place | none, or inventoried for stage 6 (the filed `hotmanifest` output, `docs/11`) |
 | 7 | filesystems in active use | on-disk timestamp width | no 2038-limited filesystem on any hot path |
 | 8 | time synchronization client | NTP-era-rollover (2036) posture | NTS-capable client or documented era handling |
 | 9 | epoch state files | DHCP leases, caches, queues storing epoch seconds | 64-bit or HOT-tagged (E3) |

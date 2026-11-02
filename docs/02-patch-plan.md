@@ -33,6 +33,9 @@ Normative module rules and ABI for this class: `docs/10-kernel-time.md`
 
 ## C. libc and runtimes
 
+Normative artifact inventory/classification for A4/C1 (+C2):
+`docs/11-artifact-manifest.md` (stage 6).
+
 | ID | patch | applies | notes | validation |
 |----|-------|---------|-------|------------|
 | C1 | Rebuild all 32-bit shared artifacts against glibc ≥ 2.34 / musl ≥ 1.2.0 with `_TIME_BITS=64` | [32] | Works via libc symbol redirection (`clock_gettime` → `__clock_gettime64` etc.). Old binaries keep old semantics — documented and contained, not silently mixed. | V-C1 |
