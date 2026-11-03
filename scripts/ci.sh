@@ -87,7 +87,7 @@ fi
 step "A5 matrix leg: x86_64 native + A1, ASan/UBSan fuzz"
 make clean >/dev/null 2>&1
 if make check >/tmp/opencode/check.out 2>&1; then
-    ok "make check (63+166+104+44+66+27+7 checks + vet + golden + 2x fuzz 1e6 + T15 migration + T17 kmod ABI + T18 manifest)"
+    ok "make check (63+166+104+44+66+27+19 checks + vet + golden + 2x fuzz 1e6 + T15 migration + T17 kmod ABI + T18 manifest)"
 else
   tail -5 /tmp/opencode/check.out
   bad "make check"
