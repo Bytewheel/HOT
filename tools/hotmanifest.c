@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #define EXIT_OK     0
 #define EXIT_USAGE  1
@@ -67,6 +68,15 @@ static void *xmalloc(size_t n)
         fprintf(stderr, "hotmanifest: out of memory\n");
         exit(EXIT_SYSTEM);
     }
+    return p;
+}
+
+static char *xstrdup(const char *s)
+{
+    size_t n = strlen(s) + 1;
+    char *p = xmalloc(n);
+
+    memcpy(p, s, n);
     return p;
 }
 
@@ -590,6 +600,331 @@ static uint8_t *read_file(const char *path, size_t *len_out)
     return buf;
 }
 
+/* N6's interpreter probe must not be fatal: an unreadable interpreter
+ * is a per-artifact UNKNOWN, never a walk-aborting system error */
+static uint8_t *try_read_file(const char *path, size_t *len_out)
+{
+    FILE *f = fopen(path, "rb");
+
+    if (f == NULL)
+        return NULL;
+    if (fseek(f, 0, SEEK_END) != 0) {
+        fclose(f);
+        return NULL;
+    }
+    long sz = ftell(f);
+
+    if (sz < 0 || fseek(f, 0, SEEK_SET) != 0) {
+        fclose(f);
+        return NULL;
+    }
+    uint8_t *buf = malloc((size_t)sz + 1);
+
+    if (buf == NULL) {
+        fclose(f);
+        return NULL;
+    }
+    if (sz > 0 && fread(buf, 1, (size_t)sz, f) != (size_t)sz) {
+        free(buf);
+        fclose(f);
+        return NULL;
+    }
+    fclose(f);
+    buf[(size_t)sz] = 0;
+    *len_out = (size_t)sz;
+    return buf;
+}
+
+/* execvp semantics for the single env/PATH indirection (N6): the
+ * first PATH component holding a regular executable file wins. Empty
+ * components (the CWD) are skipped - never guess a CWD. */
+static char *path_lookup(const char *name)
+{
+    const char *pv = getenv("PATH");
+
+    if (pv == NULL)
+        return NULL;
+    char *path = xstrdup(pv);
+    char *p = path;
+
+    for (;;) {
+        char *colon = strchr(p, ':');
+        size_t cl = (colon != NULL) ? (size_t)(colon - p) : strlen(p);
+
+        if (cl != 0) {
+            size_t nl = strlen(name);
+            char *cand = xmalloc(cl + nl + 2);
+            struct stat st;
+
+            memcpy(cand, p, cl);
+            cand[cl] = '/';
+            memcpy(cand + cl + 1, name, nl + 1);
+            if (stat(cand, &st) == 0 && S_ISREG(st.st_mode)
+                && access(cand, X_OK) == 0) {
+                free(path);
+                return cand;
+            }
+            free(cand);
+        }
+        if (colon == NULL)
+            break;
+        p = colon + 1;
+    }
+    free(path);
+    return NULL;
+}
+
+/* `env NAME` recognition (N6): the trampoline is any interpreter whose
+ * basename is env; every other interpreter is probed directly */
+static int interp_is_env(const char *interp)
+{
+    const char *b = strrchr(interp, '/');
+
+    return strcmp(b != NULL ? b + 1 : interp, "env") == 0;
+}
+
+static int shebang_ws(unsigned char c)
+{
+    return c == ' ' || c == '\t' || c == '\r' || c == '\v' || c == '\f';
+}
+
+/* Per-artifact fields (the docs/11 line grammar). action points at a
+ * literal, or into via_action for scripts (N6). */
+struct fields {
+    const char *width;
+    const char *kind;
+    const char *libc;
+    const char *timeabi;
+    const char *klass;
+    const char *action;
+    char via_action[4112];
+};
+
+/* N6's failure mode: the interpreter cannot be resolved - missing,
+ * relative (execve needs absolute; never guess a CWD), env NAME not
+ * on PATH, or not an ELF the probe can classify */
+static void fields_unresolvable(struct fields *f)
+{
+    f->width = "?";
+    f->kind = "script";
+    f->libc = "-";
+    f->timeabi = "?";
+    f->klass = "UNKNOWN";
+    f->action = "unresolvable interpreter (N6)";
+}
+
+/* The ELF classifications (N1-N5, N7) on a buffer whose first four
+ * bytes carry ELF magic (the caller checks). */
+static void classify_elf_buf(const uint8_t *buf, size_t len, struct fields *f)
+{
+    const char *width = "?";
+    struct elfview ev;
+
+    if (len >= 6 && (buf[4] == ELFCLASS32 || buf[4] == ELFCLASS64))
+        width = (buf[4] == ELFCLASS64) ? "elf64" : "elf32";
+    f->width = width;
+    if (elf_parse(&ev, buf, len) != 0
+        || (ev.e_type != ET_REL && ev.e_type != ET_EXEC
+            && ev.e_type != ET_DYN && ev.e_type != ET_CORE)) {
+        f->kind = "unknown";
+        f->libc = "-";
+        f->timeabi = "?";
+        f->klass = "UNKNOWN";
+        f->action = "unparseable ELF (N1)";
+        return;
+    }
+    if (ev.e_type == ET_REL || ev.e_type == ET_CORE) {
+        f->kind = (ev.e_type == ET_REL) ? "rel" : "core";
+        f->libc = "-";
+        f->timeabi = "none";
+        f->klass = "OTHER";
+        f->action = "not a userspace runtime artifact";
+        return;
+    }
+    struct dyninfo di;
+
+    if (probe_dyn(&ev, &di) != 0) {
+        f->kind = "unknown";
+        f->libc = "-";
+        f->timeabi = "?";
+        f->klass = "UNKNOWN";
+        f->action = "unparseable ELF (N1)";
+        return;
+    }
+    const char *kind = (di.interp != NULL) ? "dyn"
+        : (di.nneeded != 0) ? "shared" : "static";
+    const char *fam = libc_family(&di);
+
+    f->kind = kind;
+    f->libc = (fam != NULL) ? fam : "?";
+    if (ev.is64) {
+        f->timeabi = "native";
+        f->klass = "OK";
+        f->action = "native 64-bit time_t";
+    } else if (strcmp(kind, "static") == 0) {
+        /* N4: self-contained 32-bit is unexaminable. Sole escape: an
+         * unstripped .symtab with zero symbols from either indicator
+         * column (libc-free artifacts; verified unreachable for glibc
+         * statics — startup machinery references time symbols even
+         * when the application does not). */
+        struct symstats ss;
+        int rc = symtab_stats(&ev, SHT_SYMTAB, 0, &ss);
+
+        if (rc < 0) {
+            f->timeabi = "?";
+            f->klass = "UNKNOWN";
+            f->action = "unparseable ELF (N1)";
+        } else if (rc == 1 && ss.legacy == 0 && ss.redirect == 0) {
+            f->timeabi = "none";
+            f->klass = "OK";
+            f->action = "no time ABI on the artifact surface";
+        } else {
+            f->timeabi = "?";
+            f->klass = "UNKNOWN";
+            f->action = "rebuild from source (A4); no runtime remediation";
+        }
+    } else if (fam != NULL && strcmp(fam, "musl") == 0) {
+        f->timeabi = "?";
+        f->klass = "VERIFY";
+        f->action = "verify runtime musl >= 1.2 (N7)";
+    } else if (fam == NULL) {
+        f->timeabi = "?";
+        f->klass = "UNKNOWN";
+        f->action = "unknown libc family (N2)";
+    } else {
+        struct symstats ss;
+        int rc = symtab_stats(&ev, SHT_DYNSYM, 1, &ss);
+
+        if (rc < 0) {
+            f->timeabi = "?";
+            f->klass = "UNKNOWN";
+            f->action = "unparseable ELF (N1)";
+        } else if (ss.entries == 0) {
+            f->timeabi = "?";
+            f->klass = "UNKNOWN";
+            f->action = "no imports visible - packed or abnormal (N2)";
+        } else if (ss.legacy != 0) {
+            f->timeabi = "legacy";
+            f->klass = "REBUILD";
+            f->action = "rebuild with _TIME_BITS=64 (C1)";
+        } else if (ss.redirect != 0) {
+            f->timeabi = "time64";
+            f->klass = "OK";
+            f->action = "rebuilt (C1)";
+        } else {
+            f->timeabi = "none";
+            f->klass = "OK";
+            f->action = "no time ABI on the artifact surface";
+        }
+    }
+    dyninfo_free(&di);
+}
+
+/* N6: a file beginning #! is classified by its interpreter (C2's
+ * inventory). One shebang hop plus at most one env/PATH indirection -
+ * the exact model the doc licenses; deeper chains (wrapper shims) are
+ * UNKNOWN, never guessed. Returns 0 only when the file is not a
+ * script at all. */
+static int classify_script(const uint8_t *buf, size_t len, struct fields *f)
+{
+    if (len < 2 || buf[0] != '#' || buf[1] != '!')
+        return 0;
+
+    size_t eol = 2;
+
+    while (eol < len && buf[eol] != '\n')
+        eol++;
+
+    /* interpreter: after #! (leading blanks skipped, as Linux's
+     * binfmt_script does) up to whitespace, used verbatim */
+    size_t i = 2;
+
+    while (i < eol && shebang_ws(buf[i]))
+        i++;
+    size_t s1 = i;
+
+    while (i < eol && !shebang_ws(buf[i]))
+        i++;
+    size_t n1 = i - s1;
+    char interp[4096];
+
+    if (n1 == 0 || n1 >= sizeof interp) {
+        fields_unresolvable(f);
+        return 1;
+    }
+    memcpy(interp, buf + s1, n1);
+    interp[n1] = '\0';
+    if (interp[0] != '/') {
+        fields_unresolvable(f);
+        return 1;
+    }
+
+    char name[4096];
+    const char *eff = interp;
+    char *heap_eff = NULL;
+
+    if (interp_is_env(interp)) {
+        while (i < eol && shebang_ws(buf[i]))
+            i++;
+        size_t s2 = i;
+
+        while (i < eol && !shebang_ws(buf[i]))
+            i++;
+        size_t n2 = i - s2;
+
+        if (n2 == 0 || n2 >= sizeof name) {
+            fields_unresolvable(f);
+            return 1;
+        }
+        memcpy(name, buf + s2, n2);
+        name[n2] = '\0';
+        if (name[0] == '/') {
+            eff = name;
+        } else if (strchr(name, '/') != NULL) {
+            /* a slashed relative NAME is a CWD guess - refused */
+            fields_unresolvable(f);
+            return 1;
+        }
+        heap_eff = path_lookup(name);
+        if (heap_eff == NULL) {
+            fields_unresolvable(f);
+            return 1;
+        }
+        eff = heap_eff;
+    }
+
+    /* probe the interpreter whether or not it lies inside the walked
+     * tree; the probe emits no line of its own */
+    size_t ilen;
+    uint8_t *ib = try_read_file(eff, &ilen);
+
+    if (ib == NULL) {
+        fields_unresolvable(f);
+        free(heap_eff);
+        return 1;
+    }
+    if (ilen >= 4 && ib[0] == ELF_MAGIC0 && ib[1] == ELF_MAGIC1
+        && ib[2] == ELF_MAGIC2 && ib[3] == ELF_MAGIC3) {
+        struct fields sub;
+
+        classify_elf_buf(ib, ilen, &sub);
+        f->width = sub.width;
+        f->kind = "script";
+        f->libc = sub.libc;
+        f->timeabi = sub.timeabi;
+        f->klass = sub.klass;
+        snprintf(f->via_action, sizeof f->via_action, "via %s (C2)", eff);
+        f->action = f->via_action;
+    } else {
+        /* interpreter is itself a script (shim) or not an ELF: the
+         * chain re-execs beyond one hop + one indirection */
+        fields_unresolvable(f);
+    }
+    free(ib);
+    free(heap_eff);
+    return 1;
+}
+
 static void emit_line(const char *path, const char *width, const char *kind,
                       const char *libc, const char *timeabi, const char *klass,
                       const char *action)
@@ -617,103 +952,17 @@ static void classify_and_list(const char *path, struct counts *c)
 {
     size_t len;
     uint8_t *buf = read_file(path, &len);
+    struct fields f;
 
     if (len >= 4 && buf[0] == ELF_MAGIC0 && buf[1] == ELF_MAGIC1
         && buf[2] == ELF_MAGIC2 && buf[3] == ELF_MAGIC3) {
-        const char *width = "?";
-        struct elfview ev;
-
-        if (len >= 6 && (buf[4] == ELFCLASS32 || buf[4] == ELFCLASS64))
-            width = (buf[4] == ELFCLASS64) ? "elf64" : "elf32";
-        if (elf_parse(&ev, buf, len) != 0
-            || (ev.e_type != ET_REL && ev.e_type != ET_EXEC
-                && ev.e_type != ET_DYN && ev.e_type != ET_CORE)) {
-            emit_line(path, width, "unknown", "-", "?", "UNKNOWN",
-                      "unparseable ELF (N1)");
-            count_class(c, "UNKNOWN");
-        } else if (ev.e_type == ET_REL || ev.e_type == ET_CORE) {
-            emit_line(path, width,
-                      (ev.e_type == ET_REL) ? "rel" : "core", "-", "none",
-                      "OTHER", "not a userspace runtime artifact");
-            count_class(c, "OTHER");
-        } else {
-            struct dyninfo di;
-
-            if (probe_dyn(&ev, &di) != 0) {
-                emit_line(path, width, "unknown", "-", "?", "UNKNOWN",
-                          "unparseable ELF (N1)");
-                count_class(c, "UNKNOWN");
-            } else {
-                const char *kind = (di.interp != NULL) ? "dyn"
-                    : (di.nneeded != 0) ? "shared" : "static";
-                const char *fam = libc_family(&di);
-                const char *libc = (fam != NULL) ? fam : "?";
-
-                if (ev.is64) {
-                    emit_line(path, width, kind, libc, "native", "OK",
-                              "native 64-bit time_t");
-                    count_class(c, "OK");
-                } else if (strcmp(kind, "static") == 0) {
-                    /* N4: self-contained 32-bit is unexaminable. Sole
-                     * escape: an unstripped .symtab with zero symbols
-                     * from either indicator column (libc-free
-                     * artifacts; verified unreachable for glibc
-                     * statics — startup machinery references time
-                     * symbols even when the application does not). */
-                    struct symstats ss;
-                    int rc = symtab_stats(&ev, SHT_SYMTAB, 0, &ss);
-
-                    if (rc < 0) {
-                        emit_line(path, width, "static", "-", "?", "UNKNOWN",
-                                  "unparseable ELF (N1)");
-                        count_class(c, "UNKNOWN");
-                    } else if (rc == 1 && ss.legacy == 0 && ss.redirect == 0) {
-                        emit_line(path, width, "static", "-", "none", "OK",
-                                  "no time ABI on the artifact surface");
-                        count_class(c, "OK");
-                    } else {
-                        emit_line(path, width, "static", "-", "?", "UNKNOWN",
-                                  "rebuild from source (A4); no runtime remediation");
-                        count_class(c, "UNKNOWN");
-                    }
-                } else if (fam != NULL && strcmp(fam, "musl") == 0) {
-                    emit_line(path, width, kind, "musl", "?", "VERIFY",
-                              "verify runtime musl >= 1.2 (N7)");
-                    count_class(c, "VERIFY");
-                } else if (fam == NULL) {
-                    emit_line(path, width, kind, "?", "?", "UNKNOWN",
-                              "unknown libc family (N2)");
-                    count_class(c, "UNKNOWN");
-                } else {
-                    struct symstats ss;
-                    int rc = symtab_stats(&ev, SHT_DYNSYM, 1, &ss);
-
-                    if (rc < 0) {
-                        emit_line(path, width, kind, fam, "?", "UNKNOWN",
-                                  "unparseable ELF (N1)");
-                        count_class(c, "UNKNOWN");
-                    } else if (ss.entries == 0) {
-                        emit_line(path, width, kind, fam, "?", "UNKNOWN",
-                                  "no imports visible - packed or abnormal (N2)");
-                        count_class(c, "UNKNOWN");
-                    } else if (ss.legacy != 0) {
-                        emit_line(path, width, kind, fam, "legacy", "REBUILD",
-                                  "rebuild with _TIME_BITS=64 (C1)");
-                        count_class(c, "REBUILD");
-                    } else if (ss.redirect != 0) {
-                        emit_line(path, width, kind, fam, "time64", "OK",
-                                  "rebuilt (C1)");
-                        count_class(c, "OK");
-                    } else {
-                        emit_line(path, width, kind, fam, "none", "OK",
-                                  "no time ABI on the artifact surface");
-                        count_class(c, "OK");
-                    }
-                }
-            }
-            dyninfo_free(&di);
-        }
+        classify_elf_buf(buf, len, &f);
+    } else if (!classify_script(buf, len, &f)) {
+        free(buf);
+        return;
     }
+    emit_line(path, f.width, f.kind, f.libc, f.timeabi, f.klass, f.action);
+    count_class(c, f.klass);
     free(buf);
 }
 

@@ -179,9 +179,8 @@ static void build_demo_tree(void)
     cc_die("-m32 -static -o '%s/bin/stat32u' '%s/x.c'", root, srcp);
     if (runsh("strip -o '%s/bin/stat32' '%s/bin/stat32u'", root, root) != 0)
         die("cannot strip stat32");
-    /* N6 lands with its own step; the shebang targets the fixture root
-     * exactly as docs/11 substitutes /demo. Until then the script is a
-     * scanned-but-silent member (9 artifacts, not 10). */
+    /* the shebang targets the fixture root exactly as docs/11
+     * substitutes /demo; N6 classes it via interp32 */
     snprintf(p, sizeof p, "%s/bin/tool32.sh", root);
     snprintf(line, sizeof line, "#!%s/bin/interp32\n", root);
     write_file(p, line);
@@ -201,10 +200,12 @@ static void build_expected(char *out, size_t cap, const char *result_line)
              "%s/bin/spie32 elf32 static - ? UNKNOWN rebuild from source (A4); no runtime remediation\n"
              "%s/bin/stat32 elf32 static - ? UNKNOWN rebuild from source (A4); no runtime remediation\n"
              "%s/bin/stat32u elf32 static - ? UNKNOWN rebuild from source (A4); no runtime remediation\n"
+             "%s/bin/tool32.sh elf32 script glibc legacy REBUILD via %s/bin/interp32 (C2)\n"
              "%s/lib/lib32.so elf32 shared glibc legacy REBUILD rebuild with _TIME_BITS=64 (C1)\n"
-             "hotmanifest: 11 files scanned, 9 artifacts: 3 ok, 3 rebuild, 3 unknown, 0 verify, 0 other\n"
+             "hotmanifest: 11 files scanned, 10 artifacts: 3 ok, 4 rebuild, 3 unknown, 0 verify, 0 other\n"
              "%s",
-             root, root, root, root, root, root, root, root, root, result_line);
+             root, root, root, root, root, root, root, root, root, root, root,
+             result_line);
 }
 
 int main(void)
@@ -247,7 +248,7 @@ int main(void)
         check_rc("strict run exits 2 (REBUILD + UNKNOWN remain)",
                  run_tool("--strict '%s'", root), 2);
         build_expected(expected, sizeof expected,
-                       "hotmanifest: FAIL (strict) - 3 rebuild, 3 unknown "
+                       "hotmanifest: FAIL (strict) - 4 rebuild, 3 unknown "
                        "remain (A4/C1 incomplete)\n");
         check("strict stdout differs only in the result line",
               out_equals(expected));

@@ -213,13 +213,20 @@ signature.
   that loads it — it is a rebuild item exactly like the binaries.
 - **N6 (scripts inherit their interpreter)**: a file beginning `#!`
   is classified by its interpreter (this is C2's inventory). The
-  interpreter is the path after `#!` up to whitespace, used verbatim
-  (execve requires an absolute path; relative → UNKNOWN — never
-  guess a CWD); `env NAME` takes exactly one PATH indirection
-  (execve semantics); unresolvable → UNKNOWN. The interpreter is
-  probed whether or not it lies inside the walked tree. The script's
-  line mirrors the interpreter's width/libc/timeabi/class, with kind
-  `script` and action `via INTERP (C2)`.
+  interpreter is the path after `#!` (leading blanks skipped, as
+  Linux's `binfmt_script` does) up to whitespace, used verbatim
+  (execve requires an absolute path; relative → UNKNOWN — never guess
+  a CWD); `env NAME` takes exactly one PATH indirection (execvp
+  semantics: the first `PATH` component holding a regular executable
+  file wins; empty components — the CWD — are skipped); unresolvable
+  → UNKNOWN. The interpreter is probed whether or not it lies inside
+  the walked tree; for `env NAME` the action's INTERP is the resolved
+  interpreter — what execve ultimately runs. The script's line
+  mirrors the interpreter's width/libc/timeabi/class, with kind
+  `script` and action `via INTERP (C2)`. An interpreter that is
+  itself a script (wrapper shims, e.g. pyenv's) is UNKNOWN: the
+  model is one shebang hop plus at most one `env` indirection, and
+  shim chains re-exec beyond anything the bytes license.
 - **N7 (musl is a runtime question)**: 32-bit musl-linked artifacts
   (`DT_NEEDED libc.so` or `ld-musl-*` interpreter) → VERIFY: musl
   ≥ 1.2 made `time_t` 64-bit unconditionally, so cleanliness depends
@@ -416,6 +423,9 @@ i686 leg and the cross-arch legs). It MUST verify:
 - Dependency-free shared objects class conservatively as `static`
   (N4's ambiguity); UPX-style packed artifacts land UNKNOWN, which is
   the correct posture for anything whose bytes are hidden.
+- Script interpretation is modeled one shebang hop deep with at most
+  one `env`/PATH indirection: wrapper-script interpreters (shims) and
+  deeper chains land UNKNOWN (N6) — never guessed.
 - Paths are the inventory unit: duplicate inodes list per path, and
   counts are per line. Non-ELF executables (PE, Mach-O) are
   scanned-not-listed; kernel modules are `rel`/OTHER — kernel-side
