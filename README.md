@@ -4,7 +4,7 @@ Y2038 remediation program: make 64-bit Unix time work end-to-end on modern
 Linux systems, plus a compatibility layer that keeps
 32-bit-epoch data usable and unambiguous across the 2038 wrap.
 
-Status: **implementation, stages 1–5** (`docs/05-rollout.md`). Stage 1:
+Status: **implementation, stages 1–6** (`docs/05-rollout.md`). Stage 1:
 A3 cast gate (`scripts/cast-gate.sh`) + A5 matrix entry point
 (`scripts/ci.sh`). Stage 2: `libhotcompat` (`include/hot/time.h`,
 `src/hot.c`), fuzz (T3) + golden wire fixtures (T7). Stage 3: wire v2 +
@@ -20,9 +20,17 @@ storage v2, tests T11–T14 + fuzz + golden, CI rungs 0/1/2. Stage 5
 → storage v2 words with verify-then-commit, backup-by-rename, and
 `--restore` (rules M1–M10) — plus the audit scripts
 `scripts/fs-audit.sh` (E1), `scripts/schema-audit.sh` (E2),
-`scripts/archive-audit.sh` (E4); tests T15/T16.
-`make check` runs the full gate — all suites green on x86_64 and
-i686 (`-m32 -D_TIME_BITS=64`). Stage 0
+`scripts/archive-audit.sh` (E4); tests T15/T16. Stage 6 (kernel +
+artifact inventory, per normative `docs/10`/`docs/11`): the kernel
+clock piece — `include/hot/kmod.h` dual-mode ABI header,
+`kmod/hot_time_core.c` pure core + `kmod/hot_time.c` misc-device
+wrapper (`make kmod`, SKIP-safe without kernel headers), K1/K2 gates
+(`scripts/kmod-gate.sh`), T17; and `tools/hotmanifest` — inventories
+and classifies a tree's ELF artifacts and shebang scripts
+(width/kind/libc/timeabi/class per rules N1–N10) with `--strict` as
+the A4/C1 sign-off, T18 (worked example byte-exact). F4 translating
+proxies pending. `make check` runs the full gate — all suites green
+on x86_64 and i686 (`-m32 -D_TIME_BITS=64`). Stage 0
 audit of this host: PASS (`docs/01`). Remaining stages per rollout
 order.
 
@@ -56,18 +64,24 @@ can never be confused with true 64-bit time. Normative spec:
 | `docs/07-review-log.md` | findings from plan review (vetting) |
 | `docs/08-extensions.md` | normative extensions: subsecond (ns/as), deep past, byte order (Q9) |
 | `docs/09-storage-migration.md` | normative stage-5 spec: `hotmigrate` contract (M1–M10), E1/E2/E4 audit scripts |
+| `docs/10-kernel-time.md` | normative stage-6 kernel spec: `hot_time` misc device (K1–K7), T17 rig |
+| `docs/11-artifact-manifest.md` | normative stage-6 A4/C1 spec: `hotmanifest` inventory + classification (N1–N10), T18 rig |
 | `include/hot/time.h` | `libhotcompat` public API (normative, `docs/03`) |
 | `include/hot/wire.h` | wire v1/v2/v3 + HELLO/CAPS codec API (F1, G2, G4) |
 | `include/hot/store.h` | storage header + legacy32 reader API (D5, E3) |
 | `include/hot/ext.h` | extensions API: `hot_word` strong types, `_HOT_TIME_BITS` ladder (normative, `docs/08`) |
+| `include/hot/kmod.h` | dual-mode (kernel/userspace) `hot_time` ABI header (normative, `docs/10`) |
 | `src/hot.c` | `libhotcompat` implementation |
 | `src/hotwire.c` | wire codec implementation (stages 3–4) |
 | `src/hotstore.c` | storage codec implementation (stages 3–4) |
 | `src/hotext.c` | extensions implementation: ns/as records, deep past (stage 4) |
+| `kmod/` | stage-6 kernel piece: `hot_time_core.c` pure core + `hot_time.c` misc-device wrapper (`docs/10`) |
 | `tools/hotmigrate.c` | stage-5 migration tool (E3): legacy state files → storage v2, backup/restore |
+| `tools/hotmanifest.c` | stage-6 artifact manifest (A4/C1): ELF + script inventory, classification N1–N10, `--strict` sign-off (`docs/11`) |
 | `Makefile` | build + `make check`/`fuzz`/`golden`/`gate`/`ci`; A1 flags (`_TIME_BITS=64`) on by default |
 | `scripts/host-audit.sh` | runnable host capability probe (see `docs/01`) |
 | `scripts/cast-gate.sh` | A3 gate: refuse narrowing casts of time values (allow-marker escape) |
+| `scripts/kmod-gate.sh` | V-B1/B2 gates: K1 legacy-call ban + K2 width-varying ABI types in kmod code (`docs/10`) |
 | `scripts/ci.sh` | A5 matrix entry point: gate + x86_64/i686 legs + `_HOT_TIME_BITS` rungs + T16 audit self-tests + clang-tidy |
 | `scripts/fs-audit.sh` | E1: per-mount filesystem classification per the `docs/01` table |
 | `scripts/schema-audit.sh` | E2: TIMESTAMP-capped / INT-epoch column findings in SQL schema dumps |
@@ -77,6 +91,8 @@ can never be confused with true 64-bit time. Normative spec:
 | `tests/test_store.c` | stage-3/4 storage tests: header validation, legacy32 era conversion |
 | `tests/test_ext.c` | T11/T12: subsecond canonicality, deep-past records (`docs/08`) |
 | `tests/test_migrate.c` | T15: drives `tools/hotmigrate` — worked example byte-exact, refusals, restore, determinism |
+| `tests/test_kmod.c` | T17: kmod ABI rig — command/payload layout, GET32/GET64 semantics, status line, at both widths (`docs/10`) |
+| `tests/test_manifest.c` | T18: drives `tools/hotmanifest` — worked example byte-exact, mixed link, strict 2→0, determinism, edge artifacts (`docs/11`) |
 | `tests/test_rungs.c` | X11 ladder: one consumer source compiled at `_HOT_TIME_BITS` 0/1/2 |
 | `tests/fuzz_hot.c` | T3 decode-fuzz harness (ASan/UBSan, deterministic PRNG) |
 | `tests/fuzz_ext.c` | T3 extension: 12/16-byte record fuzz (ASan/UBSan) |
@@ -88,12 +104,16 @@ can never be confused with true 64-bit time. Normative spec:
 
     make gate
     make check
+    make kmod
     scripts/host-audit.sh
 
-`make gate` = A3 cast gate. `make check` runs the library (63 checks),
-wire (166), storage (104), extension (44), and migration (66) suites +
-spec evidence + golden fixtures + fuzz (two harnesses) under
-ASan/UBSan; `scripts/ci.sh` adds the i686 leg, the `_HOT_TIME_BITS`
+`make gate` = A3 cast gate + K1/K2 kmod gate. `make check` runs the
+library (63 checks), wire (166), storage (104), extension (44),
+migration (66), kmod ABI (27), and manifest (19) suites + spec
+evidence + golden fixtures + fuzz (two harnesses) under ASan/UBSan;
+`make kmod` builds the `hot_time` module where kernel headers exist
+(SKIP elsewhere); `scripts/ci.sh` adds the i686 leg (incl. i686-built
+`hotmigrate`/`hotmanifest` driven by T15/T18), the `_HOT_TIME_BITS`
 rungs 0/1/2 with X11 gating checks, the E1/E2/E4 audit self-tests
 (T16), and clang-tidy. `scripts/host-audit.sh`
 exit 0 = no blocking findings for 64-bit time readiness.

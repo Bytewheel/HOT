@@ -128,6 +128,46 @@ compat-layer spec (`tests/spec_vet.c`, all 11 checks passing).
   23 ok / 1 skip / 0 fail. Housekeeping: a stray committed binary
   (`tests/test_ext`) was untracked and `.gitignore` completed for the
   new build outputs.
+- Stage 6, kernel piece (2026-11-02): landed per the normative
+  `docs/10-kernel-time.md` (docs first — Q9). `include/hot/kmod.h`
+  dual-mode ABI header (one ABI both widths; command values
+  `0x80084801`/`0x80104802`/`0x80184803`, payload layouts
+  static-asserted width-independent); `kmod/hot_time_core.c` pure core
+  — every decision testable in userspace (GET32 succeeds through
+  `0x7FFFFFFF` and refuses at `0x80000000` with the user buffer
+  untouched; GET64 round-trips the wrap; canonical-nsec bounds; exact
+  dispatch); `kmod/hot_time.c` misc-device wrapper (kernel supplies
+  only the clock and copy_to_user; mode 0444, no write path — K7);
+  `make kmod` builds on this host, SKIP-safe without headers;
+  `scripts/kmod-gate.sh` K1 (legacy-call ban) + K2 (width-varying ABI
+  types) with planted-violation and allowed-idiom self-tests; cast
+  gate extended with kernel width aliases. T17: 27 checks green on
+  x86_64 and i686 (`-m32` — the same core compiled both widths).
+- Stage 6, A4/C1 piece (2026-11-02): artifact manifest landed per the
+  normative `docs/11-artifact-manifest.md` (docs first — Q9; its
+  worked example is normative and byte-exact-verified, the R12/R16
+  lesson applied to an inventory). `tools/hotmanifest`:
+  self-contained no-libelf ELF probe at both widths and both
+  endiannesses (every read bounds-checked; hand-crafted BE header
+  verified), exact `PT_INTERP`/`DT_NEEDED` kind partition, libc
+  family, the 35-row indicator table transcribed verbatim and
+  verified pair-for-pair against real glibc 2.44 i686
+  (`readelf -W --dyn-syms`), classification rules N1–N10 including
+  the N4 `.symtab` escape (sole: unstripped and zero symbols from
+  either indicator column — verified reachable only for libc-free
+  artifacts; glibc statics carry both generations as aliases) and N6
+  script interpretation (one shebang hop + at most one `env`/PATH
+  indirection; wrapper-shim interpreters UNKNOWN, never guessed);
+  `--strict` exits 2 on REBUILD/UNKNOWN as the stage-6 sign-off
+  (N9: the default run never fails on findings). T18: 19 checks —
+  worked example byte-exact incl. the script line and both result
+  renderings, mixed link REBUILD, strict 2→0 across an in-place
+  rebuild, determinism (two runs `cmp`-identical), edge artifacts
+  (ET_REL, truncated ELF/N1, nostdlib N4 escape, env-on/absent PATH
+  under a pinned PATH, elf64 static/shared variants), and an i686 leg
+  driving an elf32-built tool over the same tree byte-identically
+  (width is the ELF's `EI_CLASS`, never the host's — N3/K4 two
+  views). CI: 29 ok / 1 skip / 0 fail.
 
 ## Remaining weaknesses
 
