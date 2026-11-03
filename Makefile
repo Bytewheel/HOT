@@ -12,7 +12,7 @@ LIB   = libhotcompat.a
 OBJS  = src/hot.o src/hotwire.o src/hotstore.o src/hotext.o
 BINS  = tests/test_hot tests/spec_vet tests/golden_hot tests/fuzz_hot \
         tests/test_wire tests/test_store tests/test_ext tests/fuzz_ext \
-        tests/test_migrate tests/test_kmod tools/hotmigrate
+        tests/test_migrate tests/test_kmod tools/hotmigrate tools/hotmanifest
 
 all: $(LIB) $(BINS)
 
@@ -50,6 +50,10 @@ tests/test_ext: tests/test_ext.c $(LIB) include/hot/ext.h include/hot/time.h
 # stage-5 migration tool (docs/09); rung-2 surface like the storage tests
 tools/hotmigrate: tools/hotmigrate.c $(LIB) include/hot/store.h include/hot/time.h
 	$(CC) $(ALL_CFLAGS) -D_HOT_TIME_BITS=2 $(CPPFLAGS) -o $@ tools/hotmigrate.c $(LIB)
+
+# stage-6 artifact manifest (docs/11); self-contained, no libhotcompat
+tools/hotmanifest: tools/hotmanifest.c
+	$(CC) $(ALL_CFLAGS) $(CPPFLAGS) -o $@ tools/hotmanifest.c
 
 # T15 migration driver: shells out to tools/hotmigrate (HOTMIGRATE overrides)
 tests/test_migrate: tests/test_migrate.c

@@ -15,6 +15,7 @@ tests/test_migrate
 tests/test_kmod
 tests/fuzz_ext
 tools/hotmigrate
+tools/hotmanifest
 kmod/*.ko
 kmod/*.mod
 kmod/*.mod.[co]
