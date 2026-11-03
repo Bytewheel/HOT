@@ -67,12 +67,15 @@ Normative migration contract and audit-script specs for this class:
 
 ## F. Network and protocols
 
+Normative proxy contract for F4: `docs/13-translating-proxy.md`
+(stage 6).
+
 | ID | patch | applies | notes | validation |
 |----|-------|---------|-------|------------|
 | F1 | Internal RPC: 32-bit time fields → 64-bit, behind protocol version negotiation | all | Old peers must be rejected loudly, never guessed at (G4). | V-F1 |
 | F2 | NTP posture: NTS-capable clients; era-rollover (2036) exercised in tests | all | chrony/systemd-timesyncd handle era rollover only if the system clock is itself right — which the audit (item 4) guarantees. | V-F2 |
 | F3 | Kerberos audit | all | MIT krb5 uses a documented post-2038 encoding for 2038–2106; verify all realms/KDCs understand it. | V-F3 |
-| F4 | Third-party/appliance protocols with hard 32-bit time | all | Cannot be patched — isolate behind translating proxies that emit tagged words (`docs/03`). | V-F4 |
+| F4 | Third-party/appliance protocols with hard 32-bit time | all | Cannot be patched — isolate behind translating proxies that emit tagged words (`docs/03`; reference: `docs/13`). | V-F4 |
 | F5 | Mixed-fleet skew monitoring | all | Nodes disagreeing about the current epoch is the first symptom of a half-fixed fleet. | V-F5 |
 
 ## G. Compat layer integration

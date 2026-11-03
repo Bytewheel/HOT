@@ -22,6 +22,7 @@
 | T16 | audit self-tests (E1/E2/E4, `docs/09`) | `--self-test` of `fs-audit.sh` / `schema-audit.sh` / `archive-audit.sh` against committed fixtures | expected classification for every fixture case |
 | T17 | kmod ABI rig (`docs/10`, B1–B3) | `tests/test_kmod.c` compiles `kmod/hot_time_core.c` + `include/hot/kmod.h` as userspace, x86_64 + i686 (`-m32`): command values exact (`0x80084801`/`0x80104802`/`0x80184803`); payload sizes/offsets static-asserted (width-independent); `GET32` success at `0x7FFFFFFF` (incl. µs truncation, negative seconds) and `-EOVERFLOW` at `0x80000000` with buffer untouched; `GET64` wrap-crossing round-trip; status line byte-exact for the worked rows at both widths, agreeing with `GETSTATUS`; unknown magic/nr/dir/size refused; era agrees with `hot_era_of` | every case green on both legs; module builds where kernel headers exist (SKIP-safe elsewhere) |
 | T18 | artifact manifest (`docs/11`, A4/C1) | `tests/test_manifest.c` drives `tools/hotmanifest` over a cc-built fixture tree (`HOTMANIFEST` override; i686 members SKIP-safe without `-m32`): worked-example lines byte-exact; legacy-vs-redirect import evidence; mixed-link REBUILD; `--strict` exit 2/0; determinism (two runs byte-identical); edge artifacts (ET_REL, truncated ELF, nostdlib static, `env` scripts) | every classification green; every unknowable case UNKNOWN, never clean |
+| T19 | translating proxy (`docs/13`, F4) | `tests/test_proxy.c` drives `tools/hotproxy` end-to-end over loopback sockets against an in-test L4 peer (`HOTPROXY` override): worked-example frames byte-exact on both legs + audit lines + exit codes; era modes (fixed, bounded refusal, anchored); out-policy error/saturate/wrap; v1 HELLO refusal; v3 session (CAPS, `frac-dropped`); malformed frames refuse with nothing forwarded; payload opacity; determinism; i686 leg | every translation green or loudly refused; nothing guessed, nothing silently truncated |
 
 ## Harness
 
@@ -45,7 +46,7 @@
 | C1–C3 | V-C1 artifact manifest (`tools/hotmanifest`, `docs/11`, T18); T1 (V-C3 boundary years) |
 | D1–D6 | V-A3 gate, T1, T3; V-D6 via wtmp fixture |
 | E1–E4 | T10 + T15/T16 + per-format round-trips (T6/T7) |
-| F1–F5 | T5, T9 |
+| F1–F5 | T5, T9; V-F4 translating proxy (`tools/hotproxy`, `docs/13`, T19) |
 | G1–G4 | T2, T3, T6, T7; V-G4 negative tests in T5 |
 | `docs/08` X-rules (extensions) | T11–T14; T6/T7 extended |
 
