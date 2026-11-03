@@ -458,10 +458,11 @@ static int indicator_match(const char *name)
 /* Walk the section table and scan the first `want_type` symbol table
  * (SHT_DYNSYM for imports, SHT_SYMTAB for N4's interior view), names
  * taken from its sh_link strtab. undef_only: count only SHN_UNDEF
- * entries (the import surface); otherwise every named symbol. No
- * section table (e_shoff 0) is not an error: stats stay zero and N2's
- * zero-import rule classifies the artifact. Malformed tables are -1
- * (N1: the bytes cannot be examined). */
+ * entries (the import surface); otherwise every named symbol. Returns
+ * -1 malformed (N1: the bytes cannot be examined), 0 no section of
+ * the type (stripped, or no section table at all — not an error: N2's
+ * zero-import rule and N4's blanket UNKNOWN govern), 1 found and
+ * scanned. */
 static int symtab_stats(const struct elfview *v, uint32_t want_type,
                         int undef_only, struct symstats *out)
 {
@@ -546,7 +547,7 @@ static int symtab_stats(const struct elfview *v, uint32_t want_type,
             else if (m == 2)
                 out->redirect++;
         }
-        return 0;
+        return 1;
     }
     return 0;
 }
@@ -653,9 +654,28 @@ static void classify_and_list(const char *path, struct counts *c)
                               "native 64-bit time_t");
                     count_class(c, "OK");
                 } else if (strcmp(kind, "static") == 0) {
-                    emit_line(path, width, "static", "-", "?", "UNKNOWN",
-                              "rebuild from source (A4); no runtime remediation");
-                    count_class(c, "UNKNOWN");
+                    /* N4: self-contained 32-bit is unexaminable. Sole
+                     * escape: an unstripped .symtab with zero symbols
+                     * from either indicator column (libc-free
+                     * artifacts; verified unreachable for glibc
+                     * statics — startup machinery references time
+                     * symbols even when the application does not). */
+                    struct symstats ss;
+                    int rc = symtab_stats(&ev, SHT_SYMTAB, 0, &ss);
+
+                    if (rc < 0) {
+                        emit_line(path, width, "static", "-", "?", "UNKNOWN",
+                                  "unparseable ELF (N1)");
+                        count_class(c, "UNKNOWN");
+                    } else if (rc == 1 && ss.legacy == 0 && ss.redirect == 0) {
+                        emit_line(path, width, "static", "-", "none", "OK",
+                                  "no time ABI on the artifact surface");
+                        count_class(c, "OK");
+                    } else {
+                        emit_line(path, width, "static", "-", "?", "UNKNOWN",
+                                  "rebuild from source (A4); no runtime remediation");
+                        count_class(c, "UNKNOWN");
+                    }
                 } else if (fam != NULL && strcmp(fam, "musl") == 0) {
                     emit_line(path, width, kind, "musl", "?", "VERIFY",
                               "verify runtime musl >= 1.2 (N7)");
@@ -666,8 +686,9 @@ static void classify_and_list(const char *path, struct counts *c)
                     count_class(c, "UNKNOWN");
                 } else {
                     struct symstats ss;
+                    int rc = symtab_stats(&ev, SHT_DYNSYM, 1, &ss);
 
-                    if (symtab_stats(&ev, SHT_DYNSYM, 1, &ss) != 0) {
+                    if (rc < 0) {
                         emit_line(path, width, kind, fam, "?", "UNKNOWN",
                                   "unparseable ELF (N1)");
                         count_class(c, "UNKNOWN");
