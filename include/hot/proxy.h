@@ -61,6 +61,14 @@ int hot_proxy_word_to_legacy(hot_time_t word,
                              enum hot_proxy_out_policy policy,
                              int32_t *legacy);
 
+/* P4, seconds form: the same policy over an already-decoded true
+ * time. v3 records carry their own seconds view (deep-past words
+ * MUST NOT go through hot_seconds), so the relay translates from
+ * seconds; the word form above is the v2 path. */
+int hot_proxy_seconds_to_legacy(int64_t seconds,
+                                enum hot_proxy_out_policy policy,
+                                int32_t *legacy);
+
 /* P7: audit lines — one '\n'-terminated line into buf; the grammar
  * is normative (docs/13). Returns 0, or -HOT_ENOSPC. */
 int hot_proxy_log_session(char *buf, size_t cap, unsigned ver,
@@ -76,6 +84,7 @@ int hot_proxy_log_refused(char *buf, size_t cap, const char *dir,
 /* normative spellings (docs/13 audit grammar) */
 #define HOT_PROXY_D_P2C       "p2c"
 #define HOT_PROXY_D_C2P       "c2p"
+#define HOT_PROXY_P_ERROR     "error"
 #define HOT_PROXY_P_SATURATE  "saturate"
 #define HOT_PROXY_P_WRAP      "wrap"
 #define HOT_PROXY_R_AMBIGUOUS "ambiguous"

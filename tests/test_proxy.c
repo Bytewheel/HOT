@@ -187,6 +187,25 @@ int main(void)
              hot_proxy_word_to_legacy(tw, HOT_PROXY_OUT_ERROR, &ep), 0);
     check("round-trips to the original legacy value", ep == E1_EPOCH);
 
+    /* the seconds form (P4): v3 deep-past records carry their own
+     * seconds view and must not go through hot_seconds */
+    check_rc("seconds form: deep-past magnitude refuses under error",
+             hot_proxy_seconds_to_legacy(INT64_C(-4294967296),
+                                         HOT_PROXY_OUT_ERROR, &ep),
+             HOT_ERANGE);
+    check_rc("seconds form: saturate clamps far past",
+             hot_proxy_seconds_to_legacy(INT64_C(4294967296),
+                                         HOT_PROXY_OUT_SATURATE, &ep), 0);
+    check("seconds form: saturated out INT32_MAX", ep == INT32_MAX);
+    check_rc("seconds form: wrap of 2^31+5",
+             hot_proxy_seconds_to_legacy((int64_t)WRAP_IN,
+                                         HOT_PROXY_OUT_WRAP, &ep), 0);
+    check("seconds form: wrapped out -2147483643", ep == -2147483643);
+    check_rc("seconds form: bad policy -> malformed",
+             hot_proxy_seconds_to_legacy(0,
+                                         (enum hot_proxy_out_policy)99, &ep),
+             HOT_EMALFORMED);
+
     puts("== audit lines (P7) ==");
     check_rc("session v2 line",
              hot_proxy_log_session(line, sizeof line, 2, 0, 0), 0);
@@ -220,11 +239,17 @@ int main(void)
                "hotproxy: c2p in=2147483653 out=-2147483643 "
                "policy=wrap\n");
     check_rc("c2p frac-dropped line",
-             hot_proxy_log_c2p(line, sizeof line, (int64_t)WRAP_IN,
-                               2147483647, HOT_PROXY_P_SATURATE, 1), 0);
+              hot_proxy_log_c2p(line, sizeof line, (int64_t)WRAP_IN,
+                                2147483647, HOT_PROXY_P_SATURATE, 1), 0);
     check_line("c2p frac-dropped byte-exact (P10)", line,
-               "hotproxy: c2p in=2147483653 out=2147483647 "
-               "policy=saturate frac-dropped\n");
+                "hotproxy: c2p in=2147483653 out=2147483647 "
+                "policy=saturate frac-dropped\n");
+    check_rc("c2p error-policy line",
+             hot_proxy_log_c2p(line, sizeof line, E1_EPOCH, E1_EPOCH,
+                               HOT_PROXY_P_ERROR, 0), 0);
+    check_line("c2p error byte-exact (in-range crossing, P7)",
+               line,
+               "hotproxy: c2p in=1793670148 out=1793670148 policy=error\n");
     check_rc("refused range line",
              hot_proxy_log_refused(line, sizeof line, HOT_PROXY_D_C2P,
                                    (int64_t)WRAP_IN, HOT_PROXY_R_RANGE), 0);

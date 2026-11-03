@@ -86,9 +86,9 @@ int hot_proxy_legacy_to_word(int32_t legacy,
     }
 }
 
-int hot_proxy_word_to_legacy(hot_time_t word,
-                             enum hot_proxy_out_policy policy,
-                             int32_t *legacy)
+int hot_proxy_seconds_to_legacy(int64_t seconds,
+                                enum hot_proxy_out_policy policy,
+                                int32_t *legacy)
 {
     enum hot_wrap_policy wp;
 
@@ -105,7 +105,14 @@ int hot_proxy_word_to_legacy(hot_time_t word,
     default:
         return HOT_EMALFORMED;
     }
-    return hot_to_32(hot_seconds(word), wp, legacy);
+    return hot_to_32(seconds, wp, legacy);
+}
+
+int hot_proxy_word_to_legacy(hot_time_t word,
+                             enum hot_proxy_out_policy policy,
+                             int32_t *legacy)
+{
+    return hot_proxy_seconds_to_legacy(hot_seconds(word), policy, legacy);
 }
 
 int hot_proxy_log_session(char *buf, size_t cap, unsigned ver,

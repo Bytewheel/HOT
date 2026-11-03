@@ -13,7 +13,7 @@ OBJS  = src/hot.o src/hotwire.o src/hotstore.o src/hotext.o
 BINS  = tests/test_hot tests/spec_vet tests/golden_hot tests/fuzz_hot \
         tests/test_wire tests/test_store tests/test_ext tests/fuzz_ext \
         tests/test_migrate tests/test_kmod tests/test_manifest \
-        tests/test_proxy tools/hotmigrate tools/hotmanifest
+        tests/test_proxy tools/hotmigrate tools/hotmanifest tools/hotproxy
 
 all: $(LIB) $(BINS)
 
@@ -55,6 +55,13 @@ tools/hotmigrate: tools/hotmigrate.c $(LIB) include/hot/store.h include/hot/time
 # stage-6 artifact manifest (docs/11); self-contained, no libhotcompat
 tools/hotmanifest: tools/hotmanifest.c
 	$(CC) $(ALL_CFLAGS) $(CPPFLAGS) -o $@ tools/hotmanifest.c
+
+# stage-6 F4 translating proxy (docs/13): sockets + CLI around the
+# pure core; rung-2 surface like hotmigrate (v3 _as records, CAPS)
+tools/hotproxy: tools/hotproxy.c tools/hotproxy_core.c $(LIB) \
+                include/hot/proxy.h include/hot/time.h include/hot/wire.h
+	$(CC) $(ALL_CFLAGS) -D_HOT_TIME_BITS=2 $(CPPFLAGS) -o $@ \
+	    tools/hotproxy.c tools/hotproxy_core.c $(LIB)
 
 # T15 migration driver: shells out to tools/hotmigrate (HOTMIGRATE overrides)
 tests/test_migrate: tests/test_migrate.c

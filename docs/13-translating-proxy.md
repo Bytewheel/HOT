@@ -188,14 +188,20 @@ hotproxy: session v2                                   (after HELLO)
 hotproxy: session v3 level=<l> be=<0|1>                (after CAPS)
 hotproxy: session refused=version                      (v1-only client; exit 2)
 hotproxy: p2c in=<legacy int32> out=<true seconds> era=<n> tagged
-hotproxy: c2p in=<true seconds> out=<legacy int32> policy=<saturate|wrap>
-hotproxy: c2p in=<true seconds> out=<legacy int32> policy=<saturate|wrap> frac-dropped
+hotproxy: c2p in=<true seconds> out=<legacy int32> policy=<error|saturate|wrap>
+hotproxy: c2p in=<true seconds> out=<legacy int32> policy=<error|saturate|wrap> frac-dropped
 hotproxy: <dir> in=<n> refused=<ambiguous|range|malformed|version>
 ```
 
 `in`/`out` are decimal seconds values (the true time), not raw frame
 bytes — the line is the human-auditable decision record; the frames
-themselves are pinned by the worked examples and T19.
+themselves are pinned by the worked examples and T19. The c2p `error`
+spelling is the in-range crossing under the default policy (P7: every
+translation emits exactly one line — the saturate/wrap spellings name
+the policy that acted, `error` names the run's policy when nothing
+had to act). A refused line's `in` is the decodable time of the
+frame when one exists (range, ambiguity); `0` when nothing decodable
+survived validation (malformed, version).
 
 ## Worked examples (normative, byte-exact)
 

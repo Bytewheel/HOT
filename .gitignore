@@ -26,3 +26,4 @@ kmod/.*.o
 kmod/Module.symvers
 kmod/modules.order
 kmod/.tmp_versions/
+tools/hotproxy
