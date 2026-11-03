@@ -13,7 +13,7 @@ OBJS  = src/hot.o src/hotwire.o src/hotstore.o src/hotext.o
 BINS  = tests/test_hot tests/spec_vet tests/golden_hot tests/fuzz_hot \
         tests/test_wire tests/test_store tests/test_ext tests/fuzz_ext \
         tests/test_migrate tests/test_kmod tests/test_manifest \
-        tools/hotmigrate tools/hotmanifest
+        tests/test_proxy tools/hotmigrate tools/hotmanifest
 
 all: $(LIB) $(BINS)
 
@@ -64,6 +64,13 @@ tests/test_migrate: tests/test_migrate.c
 # overrides); builds its fixture tree with cc, SKIP-safe without -m32
 tests/test_manifest: tests/test_manifest.c
 	$(CC) $(ALL_CFLAGS) $(CPPFLAGS) -o $@ tests/test_manifest.c
+
+# T19 proxy rig (docs/13): the pure core linked with the library; the
+# socket legs join when tools/hotproxy lands (implementation step 2)
+tests/test_proxy: tests/test_proxy.c tools/hotproxy_core.c $(LIB) \
+                 include/hot/proxy.h include/hot/time.h
+	$(CC) $(ALL_CFLAGS) $(CPPFLAGS) -o $@ tests/test_proxy.c \
+	    tools/hotproxy_core.c $(LIB)
 
 # T17 kmod ABI rig (docs/10): dual-mode header + pure core compiled as
 # plain userspace; src/hot.c linked for the era cross-check (item 7)
@@ -128,6 +135,7 @@ check: all
 	./tests/test_migrate
 	./tests/test_kmod
 	./tests/test_manifest
+	./tests/test_proxy
 	./tests/golden_hot
 	ASAN_OPTIONS=detect_leaks=0 ./tests/fuzz_hot
 	ASAN_OPTIONS=detect_leaks=0 ./tests/fuzz_ext
