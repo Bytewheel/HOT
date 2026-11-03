@@ -13,6 +13,7 @@ tests/test_ext
 tests/test_rungs
 tests/test_migrate
 tests/test_kmod
+tests/test_manifest
 tests/fuzz_ext
 tools/hotmigrate
 tools/hotmanifest

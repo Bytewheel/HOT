@@ -12,7 +12,8 @@ LIB   = libhotcompat.a
 OBJS  = src/hot.o src/hotwire.o src/hotstore.o src/hotext.o
 BINS  = tests/test_hot tests/spec_vet tests/golden_hot tests/fuzz_hot \
         tests/test_wire tests/test_store tests/test_ext tests/fuzz_ext \
-        tests/test_migrate tests/test_kmod tools/hotmigrate tools/hotmanifest
+        tests/test_migrate tests/test_kmod tests/test_manifest \
+        tools/hotmigrate tools/hotmanifest
 
 all: $(LIB) $(BINS)
 
@@ -58,6 +59,11 @@ tools/hotmanifest: tools/hotmanifest.c
 # T15 migration driver: shells out to tools/hotmigrate (HOTMIGRATE overrides)
 tests/test_migrate: tests/test_migrate.c
 	$(CC) $(ALL_CFLAGS) $(CPPFLAGS) -o $@ tests/test_migrate.c
+
+# T18 manifest driver: shells out to tools/hotmanifest (HOTMANIFEST
+# overrides); builds its fixture tree with cc, SKIP-safe without -m32
+tests/test_manifest: tests/test_manifest.c
+	$(CC) $(ALL_CFLAGS) $(CPPFLAGS) -o $@ tests/test_manifest.c
 
 # T17 kmod ABI rig (docs/10): dual-mode header + pure core compiled as
 # plain userspace; src/hot.c linked for the era cross-check (item 7)
@@ -121,6 +127,7 @@ check: all
 	./tests/test_ext
 	./tests/test_migrate
 	./tests/test_kmod
+	./tests/test_manifest
 	./tests/golden_hot
 	ASAN_OPTIONS=detect_leaks=0 ./tests/fuzz_hot
 	ASAN_OPTIONS=detect_leaks=0 ./tests/fuzz_ext
