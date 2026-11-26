@@ -1,3 +1,8 @@
+/*
+ * Copyright 2026 ByteWheel
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 /* docs/13 (stage 6, F4): the pure translation core — L4 codec, era
  * modes, output policies, audit renderer. No sockets, no clock reads
  * (ANCHOR takes now as a parameter), no globals: every decision is a

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright 2026 ByteWheel
+# SPDX-License-Identifier: Apache-2.0
+
 # HOT E2 schema audit (docs/09-storage-migration.md): find
 # TIMESTAMP-capped columns and epoch-in-INT columns in SQL schema
 # dumps. Findings FAIL the audit ("migrated or scheduled" is the

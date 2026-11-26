@@ -1,3 +1,6 @@
+<!-- Copyright 2026 ByteWheel -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
 # HOT — rollout
 
 ## Order (each stage gated by `docs/04-validation.md` acceptance)

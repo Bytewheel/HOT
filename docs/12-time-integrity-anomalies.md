@@ -1,3 +1,6 @@
+<!-- Copyright 2026 ByteWheel -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
 # HOT — time-integrity anomalies (tangential investigation)
 
 Investigation record, not a normative spec: nothing here changes a

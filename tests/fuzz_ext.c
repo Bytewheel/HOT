@@ -1,4 +1,9 @@
 /*
+ * Copyright 2026 ByteWheel
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * T3 extension (docs/08-extensions.md, stage 4 step 3): decode fuzz
  * over the 12/16-byte subsecond records -- the _HOT_TIME_BITS=2 ext
  * surface (hot_word_ns_* / hot_word_as_*), under ASan/UBSan. Mirrors

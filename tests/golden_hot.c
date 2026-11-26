@@ -1,3 +1,8 @@
+/*
+ * Copyright 2026 ByteWheel
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 #include <inttypes.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -69,7 +74,10 @@ static int gen(char *buf, size_t cap)
     char line[512];
     size_t n = 0;
 
-    if (append(buf, cap, &n,
+    if (append(buf, cap, &n, "# Copyright 2026 ByteWheel\n")
+        || append(buf, cap, &n,
+               "# SPDX-License-Identifier: Apache-2.0\n")
+        || append(buf, cap, &n,
                "# HOT golden wire fixtures (T7, docs/04-validation.md)\n")
         || append(buf, cap, &n, "# regenerate with: make golden-update\n")
         || append(buf, cap, &n,

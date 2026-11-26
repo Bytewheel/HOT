@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright 2026 ByteWheel
+# SPDX-License-Identifier: Apache-2.0
+
 set -u
 
 PASS=0

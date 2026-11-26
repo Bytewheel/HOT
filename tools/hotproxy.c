@@ -1,3 +1,8 @@
+/*
+ * Copyright 2026 ByteWheel
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 /* docs/13 (stage 6, F4): the translating proxy — sockets + CLI around
  * the pure core (tools/hotproxy_core.c). One HOT-side connection per
  * run, served to EOF; every translation decision is the core's, every

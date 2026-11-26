@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright 2026 ByteWheel
+# SPDX-License-Identifier: Apache-2.0
+
 # HOT E1 filesystem audit (docs/09-storage-migration.md): per-mount
 # classification per the docs/01 table. WARN does not fail the audit,
 # FAIL does (host-audit convention). Refines scripts/host-audit.sh

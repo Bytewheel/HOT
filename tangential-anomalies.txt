@@ -1,2 +1,5 @@
+SPDX-License-Identifier: Apache-2.0
+Copyright 2026 ByteWheel
+
 We need to see what irregularities exist with time integrity involving changes in DST. I have anecdotal reports of loss of 3 minutes this past change from DST to standard time. There are also anecdotal reports of older phones, not syncing to ntp servers, with severe time drift. We need to determine the validity of these claims, and their causes
 -> investigated 2026-11-02: docs/12-time-integrity-anomalies.md (claim A: drift + step correction discovered at the change, not caused by it; claim B: valid - oscillator ppm drift plus lost sync paths)

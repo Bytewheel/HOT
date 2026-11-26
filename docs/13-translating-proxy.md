@@ -1,3 +1,6 @@
+<!-- Copyright 2026 ByteWheel -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
 # HOT — translating proxy (stage 6, F4)
 
 Normative addendum to `docs/03-compat-layer.md` and

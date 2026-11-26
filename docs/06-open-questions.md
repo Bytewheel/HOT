@@ -1,3 +1,6 @@
+<!-- Copyright 2026 ByteWheel -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
 # HOT — open questions
 
 Q1–Q3 were decided on 2026-10-21, Q4 on 2026-10-22, and Q9 on

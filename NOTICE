@@ -1,0 +1,13 @@
+ByteWheel / HOT — Handover Of Time
+Copyright 2026 ByteWheel
+
+This product includes software developed by ByteWheel
+(https://github.com/Bytewheel/HOT).
+
+Licensing exception:
+  kmod/hot_time.c is licensed under GPL-2.0-only, because it is a Linux
+  kernel module and must be compatible with the GPL-2.0-only kernel.
+  kmod/hot_time_core.c and include/hot/kmod.h are dual-licensed as
+  Apache-2.0 OR GPL-2.0-only so that they can be included in that kernel
+  module. All other files are licensed under the Apache License,
+  Version 2.0 (see LICENSE).

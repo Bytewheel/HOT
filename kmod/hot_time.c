@@ -1,4 +1,5 @@
-// SPDX-License-Identifier: GPL-2.0
+// Copyright 2026 ByteWheel
+// SPDX-License-Identifier: GPL-2.0-only
 /*
  * kmod/hot_time -- the misc-device wrapper (normative:
  * docs/10-kernel-time.md). Kernel-only: it supplies the clock

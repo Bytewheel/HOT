@@ -1,3 +1,6 @@
+<!-- Copyright 2026 ByteWheel -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
 # HOT — plan review log
 
 Review of the v0.1 plan: design self-review, a live run of the audit

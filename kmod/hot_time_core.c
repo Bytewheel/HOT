@@ -1,4 +1,9 @@
 /*
+ * Copyright 2026 ByteWheel
+ * SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only
+ */
+
+/*
  * The testable core of kmod/hot_time (normative: docs/10-kernel-time.md).
  * Pure dispatch/validation logic -- no kernel calls, no copy_to_user;
  * the misc-device wrapper (kmod/hot_time.c) supplies the clock and does

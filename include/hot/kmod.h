@@ -1,3 +1,8 @@
+/*
+ * Copyright 2026 ByteWheel
+ * SPDX-License-Identifier: Apache-2.0 OR GPL-2.0-only
+ */
+
 #ifndef HOT_KMOD_H
 #define HOT_KMOD_H
 

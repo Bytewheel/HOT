@@ -1,3 +1,8 @@
+/*
+ * Copyright 2026 ByteWheel
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 #include "hot/store.h"
 
 static void put_le32(uint8_t *p, uint32_t v)

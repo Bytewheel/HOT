@@ -1,3 +1,6 @@
+# Copyright 2026 ByteWheel
+# SPDX-License-Identifier: Apache-2.0
+
 # kbuild file for the HOT kernel module (docs/10-kernel-time.md).
 # Invoked by the root Makefile's `make kmod` target as
 #   make -C $(KDIR) M=$(CURDIR)/kmod modules

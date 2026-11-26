@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright 2026 ByteWheel
+# SPDX-License-Identifier: Apache-2.0
+
 # HOT E4 archive/backup format audit (docs/09-storage-migration.md):
 # identify the format by magic bytes / header walk and classify per
 # the docs/09 table. E4 finds nothing machine-certain, so this script

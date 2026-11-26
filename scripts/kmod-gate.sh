@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright 2026 ByteWheel
+# SPDX-License-Identifier: Apache-2.0
+
 # HOT V-B1/B2 kernel-time gate (docs/10-kernel-time.md): refuse the
 # K1 legacy wall-clock read calls and the K2 width-varying ABI types
 # in kernel-side time code. Sanctioned exceptions carry the inline

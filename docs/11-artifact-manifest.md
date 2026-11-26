@@ -1,3 +1,6 @@
+<!-- Copyright 2026 ByteWheel -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
 # HOT — artifact manifest (stage 6, A4/C1)
 
 Normative addendum to `docs/00-scope.md` and `docs/02-patch-plan.md`,

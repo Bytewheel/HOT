@@ -1,3 +1,8 @@
+/*
+ * Copyright 2026 ByteWheel
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 #include <inttypes.h>
 #include <stdint.h>
 #include <stdio.h>

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright 2026 ByteWheel
+# SPDX-License-Identifier: Apache-2.0
+
 # HOT CI entry point: A3 cast gate (+ V-B1/B2 kmod gate, docs/10) +
 # A5 matrix legs runnable on this host (x86_64 native; i686 via -m32
 # with A1 flags). Cross-arch legs (armv7, aarch64) run in the CI

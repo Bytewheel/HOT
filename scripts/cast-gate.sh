@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright 2026 ByteWheel
+# SPDX-License-Identifier: Apache-2.0
+
 # HOT A3 cast gate: refuse narrowing casts of time values and time
 # bitfields. Sanctioned legacy-boundary truncations carry the inline
 # marker "hot-cast-gate: allow". Greppable idioms only; typed coverage

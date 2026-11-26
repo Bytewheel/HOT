@@ -1,3 +1,5 @@
+# Copyright 2026 ByteWheel
+# SPDX-License-Identifier: Apache-2.0
 # HOT golden wire fixtures (T7, docs/04-validation.md)
 # regenerate with: make golden-update
 # desc | word | wire-le | class(u/c) | era | seconds | iso8601

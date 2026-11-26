@@ -1,3 +1,6 @@
+<!-- Copyright 2026 ByteWheel -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
 # ByteWheel / HOT — Handover Of Time
 
 Y2038 remediation program: make 64-bit Unix time work end-to-end on modern
@@ -54,6 +57,8 @@ can never be confused with true 64-bit time. Normative spec:
 
 | path | contents |
 |------|----------|
+| `LICENSE` | Apache License, Version 2.0 |
+| `NOTICE` | copyright attribution and the GPL-2.0 kernel-module exception |
 | `docs/00-scope.md` | background, goals, success criteria, key dates |
 | `docs/01-host-audit.md` | per-host audit checklist + snapshot of this host |
 | `docs/02-patch-plan.md` | the patch inventory (build, kernel, libc, app, data, protocol, compat) |
@@ -124,3 +129,18 @@ exit 0 = no blocking findings for 64-bit time readiness.
 
 Silent misinterpretation of time. Anything that cannot represent or
 understand a time value must fail loudly, never guess.
+
+## License
+
+Copyright 2026 ByteWheel.
+
+This project is licensed under the Apache License, Version 2.0. See
+[`LICENSE`](LICENSE) for the full text and [`NOTICE`](NOTICE) for
+attribution.
+
+One kernel-compatibility exception: `kmod/hot_time.c` is licensed under
+GPL-2.0-only, as required for a Linux kernel module. The pure core it
+includes, `kmod/hot_time_core.c`, and the shared ABI header
+`include/hot/kmod.h` are dual-licensed as Apache-2.0 OR GPL-2.0-only so
+they remain usable both in userspace and in the module. Every other file
+is Apache-2.0.

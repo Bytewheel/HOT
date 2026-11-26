@@ -1,3 +1,6 @@
+<!-- Copyright 2026 ByteWheel -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
 # HOT — kernel-side time (`kmod/hot_time`)
 
 Normative addendum to `docs/03-compat-layer.md`, decided per Q4

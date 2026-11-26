@@ -1,4 +1,9 @@
 /*
+ * Copyright 2026 ByteWheel
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
  * T17 (V-B3, docs/10-kernel-time.md): the kmod ABI rig. The dual-mode
  * header include/hot/kmod.h and the pure core kmod/hot_time_core.c
  * compile here as plain userspace -- mirroring tests/test_rungs.c'

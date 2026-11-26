@@ -1,3 +1,6 @@
+<!-- Copyright 2026 ByteWheel -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
 # HOT — patch plan
 
 Patch inventory for making 64-bit time work on modern Linux systems.
