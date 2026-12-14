@@ -126,6 +126,18 @@ ntp-drill: $(LIB)
 ntp-t9: $(LIB)
 	scripts/ntp-t9-server-client.sh
 
+# T9: chrony normal-daemon step/slew across 2036 rollover
+ntp-t9-stepslew: $(LIB)
+	scripts/ntp-t9-stepslew.sh
+
+# T9: busybox ntpd rollover test (modem daemon class)
+ntp-t9-busybox: $(LIB)
+	scripts/ntp-t9-busybox.sh
+
+# T9: systemd-timesyncd rollover test (Fedora QEMU image)
+ntp-t9-fedora:
+	scripts/ntp-t9-fedora-timesyncd.sh
+
 golden: tests/golden_hot
 	./tests/golden_hot
 

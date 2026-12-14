@@ -98,6 +98,9 @@ can never be confused with true 64-bit time. Normative spec:
 | `scripts/monitor-check.sh` | stage-8 G3 local monitoring signal check (read-only) |
 | `scripts/ntp-era-drill.sh` | T9 NTP era-rollover drill (HOT contract + optional host/VM checks) |
 | `scripts/ntp-t9-server-client.sh` | T9 real chrony server+client QEMU test at 2036 rollover (correct/dead/epoch RTC) |
+| `scripts/ntp-t9-stepslew.sh` | T9 chrony normal-daemon step/slew across 2036 rollover (QEMU) |
+| `scripts/ntp-t9-busybox.sh` | T9 busybox ntpd rollover test (modem daemon class, QEMU) |
+| `scripts/ntp-t9-fedora-timesyncd.sh` | T9 systemd-timesyncd rollover test (Fedora cloud QEMU) |
 | `scripts/cast-gate.sh` | A3 gate: refuse narrowing casts of time values (allow-marker escape) |
 | `scripts/kmod-gate.sh` | V-B1/B2 gates: K1 legacy-call ban + K2 width-varying ABI types in kmod code (`docs/10`) |
 | `scripts/ci.sh` | A5 matrix entry point: gate + x86_64/i686 legs + `_HOT_TIME_BITS` rungs + T16 audit self-tests + clang-tidy |

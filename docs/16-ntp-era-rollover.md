@@ -48,31 +48,66 @@ QEMU images (Alpine minirootfs + chrony 4.9, virtio-net socket netdev):
   `System clock wrong by 2085978496.979524 seconds (ignored)` — loud, no
   silent wrong lock (the NTP-era-ambiguity danger case).
 
-## Evidence (QEMU, chrony 4.9, 2026-12-14)
+## Evidence (QEMU, 2026-12-14)
 
-Real chrony server+client NTP exchange over virtio-net socket netdev:
-- correct RTC (2036): client measured server offset ~5.18s (boot-latency
-  delta) via `chronyd -Q` (rc=0) — server+client NTP worked at the 2036
-  era boundary.
+All tests use QEMU images only (no host clock changes). Server: chronyd
+4.9 (Alpine) serving local stratum-8 time at 2036-02-07T06:28:10Z over
+virtio-net socket netdev.
+
+### chrony 4.9 server+client (`scripts/ntp-t9-server-client.sh`, `make ntp-t9`)
+- correct RTC (2036): client `chronyd -Q` measured server offset ~5.18s
+  (boot-latency delta), rc=0 — NTP exchange worked at 2036 era boundary.
 - dead/wrong RTC (2020): `System clock wrong by 508141697.958647 seconds
   (ignored)` — loud, no silent wrong lock.
 - dead/epoch RTC (1970, era-ambiguity case): `System clock wrong by
   2085978496.979524 seconds (ignored)` — loud, no silent wrong lock.
 
+### chrony 4.9 normal step/slew (`scripts/ntp-t9-stepslew.sh`, `make ntp-t9-stepslew`)
+- correct RTC (2036): chronyd synced normally (`Reference ID 10.0.2.1`,
+  `Leap status: Normal`), clock near 2036.
+- dead RTC (2020): chronyd stepped to correct 2036 time (resync correct),
+  `Leap status: Normal`. No silent wrong lock.
+- dead/epoch RTC (1970): chronyd stepped to correct 2036 time (resync
+  correct), `Leap status: Normal`. No silent wrong lock.
+
+### busybox ntpd (`scripts/ntp-t9-busybox.sh`, `make ntp-t9-busybox`)
+- correct RTC (2036): `offset:+6.64s` then `setting time to 2036-02-07
+  06:28:24 UTC (offset +6.642439s)`, rc=0.
+- dead RTC (2020): `setting time to 2036-02-07 06:28:25 UTC (offset
+  +508141698.329016s)`, rc=0 — resync correct.
+- dead/epoch RTC (1970): `setting time to 2036-02-07 06:28:25 UTC
+  (offset +2085978496.832412s)`, rc=0 — resync correct. No silent wrong lock.
+
+### systemd-timesyncd / Fedora 41 (`scripts/ntp-t9-fedora-timesyncd.sh`, `make ntp-t9-fedora`)
+- correct RTC (2036): timesyncd sent NTP request to 10.0.2.1 but rejected
+  reply with **`Invalid reply, returned times before epoch. Ignoring.`**
+  (Packet count 0, not synchronized). Loud rejection (no silent wrong
+  lock) but **failed to resync**.
+- **T9 finding:** systemd-timesyncd (Fedora 41) appears to mis-handle the
+  NTP era-1 timestamp at the 2036 rollover as pre-epoch. Same server/time
+  was accepted by chrony and busybox ntpd. Needs upstream confirmation and
+  a fixed-version retest; treat as a real rollout risk for systemd-timesyncd
+  systems near 2036.
+
 ## Remaining operational validation
 
-1. **timesyncd**: not covered by this harness (no systemd image). Test on
-   a systemd-based image/VM with the same 2036 RTC cases.
-2. **OpenBSD ntpd / busybox ntpd** (deployed daemons): confirm 2036-era
-   behavior on representative images (dada/modem use these; configs not
-   changed by HOT).
-3. **Stepping/slew**: `chronyd -Q` is one-shot measurement (proves
-   exchange + loud wrong-clock detection). A full normal-daemon step/slew
-   test across the rollover with makestep policy is still useful evidence.
-4. **NTP-consuming code paths** (other ByteWheel products): audit to
+1. **systemd-timesyncd follow-up**: Fedora 41 timesyncd rejected the
+   2036-era server reply as "before epoch" (loud, no wrong lock, but no
+   resync). Reproduce on current systemd versions, confirm root cause,
+   and track upstream fix/retest. This is a rollout risk for
+   systemd-timesyncd hosts near 2036.
+2. **OpenBSD ntpd** (dada deployed daemon): confirm 2036-era behavior on
+   a representative OpenBSD QEMU image (config not changed by HOT).
+3. **NTP-consuming code paths** (other ByteWheel products): audit to
    ensure 64-bit-safe timestamps and declared era bounds for 32-bit NTP
-   seconds; no guessing.
-5. Record evidence alongside GameDay records.
+   seconds; no guessing. (Initial scan of ByteWheel tree found no
+   in-house NTP timestamp wire parsing/encoding outside HOT/venvs/chroots.)
+4. **Record evidence** alongside GameDay records; keep harnesses in CI
+   where QEMU is available.
+
+Completed by these QEMU harnesses: chrony server+client exchange,
+chrony normal step/slew, busybox ntpd step (modem class), Fedora
+timesyncd probe (finding recorded).
 
 No HOT encoding change is required for NTP; the gap is
 integration/validation/ops.
