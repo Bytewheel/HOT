@@ -75,6 +75,8 @@ can never be confused with true 64-bit time. Normative spec:
 | `docs/11-artifact-manifest.md` | normative stage-6 A4/C1 spec: `hotmanifest` inventory + classification (N1–N10), T18 rig |
 | `docs/12-time-integrity-anomalies.md` | tangential investigation: DST-change "3-minute loss" + old-phone NTP drift claims (`tangential-anomalies.txt`) |
 | `docs/13-translating-proxy.md` | normative stage-6 F4 spec: `hotproxy` containment contract (P1–P10), L4 demo protocol, T19 rig |
+| `docs/14-ga-monitoring.md` | stage-8 GA monitoring (G3) signals, dashboard fields, operator runbook |
+| `docs/15-post-ga-retirement.md` | stage-9 post-GA retirement checklist (v1/legacy producers, reader retention) |
 | `include/hot/time.h` | `libhotcompat` public API (normative, `docs/03`) |
 | `include/hot/wire.h` | wire v1/v2/v3 + HELLO/CAPS codec API (F1, G2, G4) |
 | `include/hot/store.h` | storage header + legacy32 reader API (D5, E3) |
