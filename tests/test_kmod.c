@@ -52,13 +52,18 @@ _Static_assert(offsetof(struct hot_status64, reserved) == 20,
                "hot_status64.reserved at offset 20");
 
 /* Item 1: command values, computed via the macros (K3: never
- * hand-written) and checked against the docs/10 worked numbers. */
+ * hand-written) and checked against the docs/10 worked numbers. The
+ * numeric values are Linux _IOR encoding; the constants are normative
+ * there. On other OSes _IOR encoding differs, so only the macro
+ * computation (the header) is exercised, not the Linux numeric value. */
+#ifdef __linux__
 _Static_assert(HOT_TIME_IOC_GET32 == 0x80084801u,
                "HOT_TIME_IOC_GET32 = 0x80084801 (docs/10)");
 _Static_assert(HOT_TIME_IOC_GET64 == 0x80104802u,
                "HOT_TIME_IOC_GET64 = 0x80104802 (docs/10)");
 _Static_assert(HOT_TIME_IOC_GETSTATUS == 0x80184803u,
                "HOT_TIME_IOC_GETSTATUS = 0x80184803 (docs/10)");
+#endif
 
 static int fails = 0;
 static int checks = 0;
