@@ -40,6 +40,37 @@ else
   bad "NTP era drill"
 fi
 
+step "T9 QEMU RTC boot at NTP era rollover (optional)"
+QEMU_X86=$(command -v qemu-system-x86_64 2>/dev/null || true)
+KERNEL=""
+for k in /boot/vmlinuz-*; do [ -f "$k" ] && KERNEL="$k" && break; done
+if [ -n "$QEMU_X86" ] && [ -n "$KERNEL" ]; then
+  if cc -std=c11 $W -O2 $A1 -static -o "$d/ntp_era_observe.static" tests/ntp_era_observe.c src/hot.c >/dev/null 2>&1; then
+    mkdir -p "$d/initramfs"
+    cp "$d/ntp_era_observe.static" "$d/initramfs/init"
+    chmod +x "$d/initramfs/init"
+    (cd "$d/initramfs" && printf 'init\n' | cpio -o -H newc 2>/dev/null | gzip -9 > "$d/initramfs.cpio.gz")
+    timeout 60 "$QEMU_X86" \
+      -kernel "$KERNEL" \
+      -initrd "$d/initramfs.cpio.gz" \
+      -append "console=ttyS0 panic=1 rdinit=/init" \
+      -nographic -no-reboot -m 256M \
+      -rtc base=2036-02-07T06:28:15Z \
+      > "$d/qemu.out" 2>&1 || true
+    if grep -q "NTP ERA OBSERVE PASS" "$d/qemu.out"; then
+      ok "QEMU RTC boot at 2036-02-07T06:28:15Z: NTP era observe PASS"
+      grep -E "ntp-era: (observed|legacy32=)" "$d/qemu.out" | head -5 | sed 's/^/        /'
+    else
+      bad "QEMU RTC boot at NTP era rollover did not report PASS"
+      grep -E "NTP ERA|ntp-era|panic|FAIL" "$d/qemu.out" | tail -10 | sed 's/^/        /'
+    fi
+  else
+    skip "static ntp_era_observe build failed (needed for QEMU initramfs)"
+  fi
+else
+  skip "QEMU RTC boot (needs qemu-system-x86_64 + /boot/vmlinuz-*)"
+fi
+
 step "T9 real NTP daemon rollover (chrony/timesyncd) - optional"
 # Full T9 requires a controlled NTP server + client VM/image stepped
 # across 2036-02-07T06:28:16Z with correct and dead RTC.
@@ -53,7 +84,7 @@ fi
 
 step "T9 deployed-host NTP sanity (read-only)"
 for h in ${NTP_T9_HOSTS:-}; do
-  if ssh -o BatchMode=yes -o ConnectTimeout=10 "$h" 'command -v chronyc >/dev/null 2>&1 && chronyc tracking || command -v timedatectl >/dev/null 2>&1 && timedatectl show-timesync --all 2>/dev/null || timedatectl status 2>/dev/null || echo no-ntp-client' >"$d/ntp.$h" 2>&1; then
+  if ssh -o BatchMode=yes -o ConnectTimeout=10 "$h" 'if command -v chronyc >/dev/null 2>&1; then chronyc tracking; elif command -v timedatectl >/dev/null 2>&1; then timedatectl status 2>/dev/null; elif command -v ntpq >/dev/null 2>&1; then ntpq -p; elif ps aux 2>/dev/null | grep -v grep | grep -q "[n]tpd"; then echo "ntpd-running"; ps aux 2>/dev/null | grep -v grep | grep "[n]tpd" | head -2; else echo no-ntp-client; fi' >"$d/ntp.$h" 2>&1; then
     ok "queried $h NTP status"
     tail -5 "$d/ntp.$h" | sed 's/^/        /'
   else

@@ -29,6 +29,11 @@ make ntp-drill
 - Declared bounds around the rollover resolve deterministically.
 - Wrong bounds / dead-RTC analog -> `HOT_EAMBIGUOUS` (no guessed output).
 
+`tests/ntp_era_observe.c` is a QEMU RTC-boot observer (like the T1
+GameDay harness): booted at 2036-02-07T06:28:15Z it verifies the
+observed clock is a sane 64-bit pre-2038 time and HOT classification is
+correct.
+
 ## Remaining operational validation (T9 full)
 
 The in-repo drill does not replace a real NTP daemon rollover test.
