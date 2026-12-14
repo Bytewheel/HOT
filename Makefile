@@ -110,6 +110,10 @@ fuzz: tests/fuzz_hot tests/fuzz_ext
 	ASAN_OPTIONS=detect_leaks=0 ./tests/fuzz_hot
 	ASAN_OPTIONS=detect_leaks=0 ./tests/fuzz_ext
 
+# Stage 7 / T1: 2038 GameDay harness (docs/04, docs/05)
+gameday: $(LIB)
+	scripts/gameday.sh
+
 golden: tests/golden_hot
 	./tests/golden_hot
 
