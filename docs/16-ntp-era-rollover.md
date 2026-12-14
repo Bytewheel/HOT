@@ -16,11 +16,11 @@ from the 2038 signed-32-bit Unix `time_t` overflow.
 - Boot/era-hint disagreement is a loud G3 signal, not auto-corrected
   (`docs/05`, `docs/14`).
 
-## In-repo drill
+## In-repo drills (QEMU images, no host clock changes)
 
 ```sh
-make ntp-drill
-# or: NTP_T9_HOSTS="dada modem" bash scripts/ntp-era-drill.sh
+make ntp-drill   # HOT contract + QEMU RTC observe
+make ntp-t9      # real chrony server+client QEMU test
 ```
 
 `tests/ntp_era_drill.c` proves the HOT-relevant behavior:
@@ -34,19 +34,45 @@ GameDay harness): booted at 2036-02-07T06:28:15Z it verifies the
 observed clock is a sane 64-bit pre-2038 time and HOT classification is
 correct.
 
-## Remaining operational validation (T9 full)
+`scripts/ntp-t9-server-client.sh` runs a real NTP server+client test in
+QEMU images (Alpine minirootfs + chrony 4.9, virtio-net socket netdev):
+- **Server VM**: boots at 2036-02-07T06:28:10Z, runs `chronyd` serving
+  local stratum-8 time (`local stratum 8`, `allow 10.0.2.0/24`).
+- **Client VM (correct RTC, 2036)**: `chronyd -Q` queries the server and
+  measures offset (observed: `System clock wrong by 5.179592 seconds`
+  from boot latency, rc=0) — NTP exchange succeeds at the 2036 era.
+- **Client VM (dead/wrong RTC, 2020)**: `chronyd -Q` reports
+  `System clock wrong by 508141697.958647 seconds (ignored)` — loud, no
+  silent wrong lock.
+- **Client VM (dead/epoch RTC, 1970)**: `chronyd -Q` reports
+  `System clock wrong by 2085978496.979524 seconds (ignored)` — loud, no
+  silent wrong lock (the NTP-era-ambiguity danger case).
 
-The in-repo drill does not replace a real NTP daemon rollover test.
-Still required on representative images/hosts:
+## Evidence (QEMU, chrony 4.9, 2026-12-14)
 
-1. Run chrony/timesyncd across 2036-02-07T06:28:16Z with correct RTC:
-   resync correct.
-2. Run with dead/wrong RTC or wrong era hint: loud failure / hold for
-   operator, never a silent wrong lock (`docs/04` T9).
-3. Audit any ByteWheel NTP-consuming code paths to ensure they store/emit
-   64-bit-safe times and use declared era bounds for 32-bit NTP seconds.
-4. Record evidence (image, NTP config, logs, pass/fail) alongside GameDay
-   records.
+Real chrony server+client NTP exchange over virtio-net socket netdev:
+- correct RTC (2036): client measured server offset ~5.18s (boot-latency
+  delta) via `chronyd -Q` (rc=0) — server+client NTP worked at the 2036
+  era boundary.
+- dead/wrong RTC (2020): `System clock wrong by 508141697.958647 seconds
+  (ignored)` — loud, no silent wrong lock.
+- dead/epoch RTC (1970, era-ambiguity case): `System clock wrong by
+  2085978496.979524 seconds (ignored)` — loud, no silent wrong lock.
+
+## Remaining operational validation
+
+1. **timesyncd**: not covered by this harness (no systemd image). Test on
+   a systemd-based image/VM with the same 2036 RTC cases.
+2. **OpenBSD ntpd / busybox ntpd** (deployed daemons): confirm 2036-era
+   behavior on representative images (dada/modem use these; configs not
+   changed by HOT).
+3. **Stepping/slew**: `chronyd -Q` is one-shot measurement (proves
+   exchange + loud wrong-clock detection). A full normal-daemon step/slew
+   test across the rollover with makestep policy is still useful evidence.
+4. **NTP-consuming code paths** (other ByteWheel products): audit to
+   ensure 64-bit-safe timestamps and declared era bounds for 32-bit NTP
+   seconds; no guessing.
+5. Record evidence alongside GameDay records.
 
 No HOT encoding change is required for NTP; the gap is
 integration/validation/ops.

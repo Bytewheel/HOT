@@ -122,6 +122,10 @@ monitor: $(LIB)
 ntp-drill: $(LIB)
 	scripts/ntp-era-drill.sh
 
+# T9: real NTP server+client QEMU test (chrony, 2036 rollover)
+ntp-t9: $(LIB)
+	scripts/ntp-t9-server-client.sh
+
 golden: tests/golden_hot
 	./tests/golden_hot
 
