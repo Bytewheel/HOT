@@ -273,18 +273,66 @@ interop explicit and auditable.
   and pure-core semantics (K1–K7), with kmod gates and a T17 ABI rig (including
   32-bit userspace leg) to keep behavior explicit.
 
+## Stage 7 GameDay drill (`make gameday`)
+
+`make gameday` is the stage-7 / T1 2038 GameDay harness (docs/04, docs/05). It
+runs `scripts/gameday.sh`, which:
+
+1. **Builds the wrap harness** (`tests/gameday_wrap.c`, linked against
+   `libhotcompat`).
+2. **Runs an exact in-process wrap step-through (T1 core)** at the Unix seconds
+   around the Y2038 signed-32-bit boundary:
+   - `2147483646` = 2038-01-19T03:14:06Z
+   - `2147483647` = 2038-01-19T03:14:07Z
+   - `2147483648` = 03:14:08Z (first second past signed 32-bit range)
+   - `2147483649` = 03:14:09Z
+
+   For pre-wrap times it verifies 64-bit and 32-bit views agree and
+   `hot_to_32(ERROR)` succeeds. For post-wrap times it verifies `hot_to_32`
+   refuses/saturates/wraps as specified and that a wrapped 32-bit legacy
+   reading is recovered to the true time via a tagged HOT era word.
+3. **Runs the full integration gate** (`make check`) to confirm the whole suite
+   is still green.
+4. **Optional libfaketime step-through** (if `faketime` is installed): runs the
+   same harness under a clock set to the wrap instants.
+5. **Optional full-dress QEMU RTC boot** (if `qemu-system-x86_64` + a kernel are
+   available): builds a static harness as `/init` in a tiny initramfs, boots
+   QEMU with `-rtc base=2038-01-19T03:14:08Z`, and checks the harness prints
+   `GAMEDAY PASS` inside the VM. This proves real system-clock observation
+   across the wrap, not only simulated arguments.
+
+The script is SKIP-safe for missing optional tools and reports `ok/fail/skip`.
+
+**Why run it quarterly:** the 2038 boundary is a known, date-specific failure
+mode; the only reliable proof is to exercise that exact boundary. Regressions
+can be reintroduced by ordinary changes (code, compiler/libc/toolchain updates,
+kernel/RTC/NTP behavior, config, dependency rebuilds, or new 32-bit artifacts).
+A quarterly drill catches drift early and validates both correctness (no
+truncation/mis-ordering/silent misinterpretation; HOT compat tagging/era
+recovery behaves as specified) and operational readiness (the drill can be run,
+signals read, and compat/ambiguity treated as incidents). `docs/05` schedules it
+as “Quarterly 2038 GameDay (T1, T5 full-dress) until GA”; after GA it remains a
+representative-system/on-change evidence check.
+
+## Stage 8 monitoring (`make monitor`)
+
+`make monitor` runs `scripts/monitor-check.sh` (docs/14, G3). It is a read-only
+local probe: host-audit (`scripts/host-audit.sh`), clock/width signals, and a
+libhotcompat probe reporting `hot_compat_active()` / `time_t` width. G3 treats
+compat activation post-wrap, `-HOT_EAMBIGUOUS`, tagged words from post-GA
+writers, X3/X4 rejects, or era/clock disagreement as incident signals (never
+normalized by guessing/clamping).
+
 ## Current status (important)
 
-- The working tree is a clean `main` checkout (at the time this overview was
-  written) with stages 1–6 implementation work landed through the kernel and
-  artifact-manifest pieces.
-- Local verification passes: `make gate` clean; `make check` green across the
-  core/wire/storage/ext/migrate/kmod/manifest/proxy suites, golden fixtures, and
-  fuzz harnesses.
-- Stage 6 F4 (translating proxy) is **partially landed**: spec, header, pure
-  core, CLI binary, and core-level T19 tests are present and passing; the full
-  end-to-end socket rig, CI i686/T19 wiring, and final docs-status landing are
-  still pending per the repo’s own status notes.
+- Stages 0–6 are implemented in-repo (libhotcompat, wire/storage/ext, hotmigrate,
+  kmod, hotmanifest, hotproxy) with gates/tests green.
+- Stage 7 GameDay harness is implemented and was verified passing on this host
+  (including a QEMU RTC boot at the 2038 wrap).
+- Stage 8/9 runbooks are documented (`docs/14-ga-monitoring.md`,
+  `docs/15-post-ga-retirement.md`) with a local monitor check script.
+- A5 matrix coverage: x86_64+i686 Linux native, aarch64 OpenBSD (`dada`) real
+  hardware, armv7 qemu-user.
 
 ## Where to read next
 
