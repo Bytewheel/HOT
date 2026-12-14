@@ -230,13 +230,88 @@ else
   skip "clang-tidy not installed on this host"
 fi
 
-step "A5 matrix legs: armv7, aarch64"
+step "A5 matrix leg: armv7 via qemu-arm (cross-compile + user-mode qemu)"
+# Runs when qemu-arm and a working armv7 static cross toolchain are
+# available. Configure with HOT_ARMV7_CC (full compiler command prefix),
+# or provide HOT_ARMV7_SYSROOT (+ optional HOT_ARMV7_RESOURCE_DIR,
+# HOT_ARMV7_GCCDIR) for the clang+musl path used on this host.
+QEMU_ARM_BIN="${QEMU_ARM:-$(command -v qemu-arm 2>/dev/null || true)}"
+ARMV7_OK=0
+ARMV7_CC_CMD=""
+if [ -n "${HOT_ARMV7_CC:-}" ]; then
+  ARMV7_CC_CMD="$HOT_ARMV7_CC"
+elif [ -n "${HOT_ARMV7_SYSROOT:-}" ] && command -v clang >/dev/null 2>&1 && [ -n "$QEMU_ARM_BIN" ]; then
+  _res="${HOT_ARMV7_RESOURCE_DIR:-$HOT_ARMV7_SYSROOT/usr/lib/llvm23/lib/clang/23}"
+  _gcc="${HOT_ARMV7_GCCDIR:-$HOT_ARMV7_SYSROOT/usr/lib/gcc/armv7-alpine-linux-musleabihf/15.2.0}"
+  ARMV7_CC_CMD="clang --target=armv7-alpine-linux-musleabihf -march=armv7-a -mfloat-abi=hard --sysroot=$HOT_ARMV7_SYSROOT -static -fuse-ld=lld -resource-dir $_res -L$HOT_ARMV7_SYSROOT/usr/lib -L$_gcc"
+fi
+if [ -n "$ARMV7_CC_CMD" ] && [ -n "$QEMU_ARM_BIN" ]; then
+  d=$(mktemp -d)
+  # wrapper scripts: the *-migrate/manifest/proxy tests exec the tool
+  # binary; under qemu-user the wrapper runs the arm binary via qemu.
+  mkwrap() { printf '#!/bin/sh\nexec %s %s "$@"\n' "$QEMU_ARM_BIN" "$1" > "$2"; chmod +x "$2"; }
+  if $ARMV7_CC_CMD -std=c11 $W -O2 $A1 -o "$d/test_hot" tests/test_hot.c src/hot.c >/dev/null 2>&1 \
+     && nice -n 10 "$QEMU_ARM_BIN" "$d/test_hot" >/dev/null 2>&1; then
+    ok "armv7 qemu smoke (test_hot)"
+    ARMV7_OK=1
+  else
+    skip "armv7 qemu toolchain present but smoke build/run failed"
+  fi
+  if [ "$ARMV7_OK" -eq 1 ]; then
+    for t in test_hot test_wire test_store test_ext test_kmod; do
+      srcs="tests/$t.c src/hot.c"
+      case "$t" in
+        test_wire) srcs="tests/$t.c src/hot.c src/hotwire.c src/hotext.c" ;;
+        test_store) srcs="tests/$t.c src/hot.c src/hotstore.c src/hotext.c" ;;
+        test_ext) srcs="tests/$t.c src/hot.c src/hotext.c" ;;
+        test_kmod) srcs="tests/$t.c kmod/hot_time_core.c src/hot.c" ;;
+      esac
+      if $ARMV7_CC_CMD -std=c11 $W -O2 $A1 -D_HOT_TIME_BITS=2 -o "$d/$t" $srcs >/dev/null 2>&1 \
+         && nice -n 10 "$QEMU_ARM_BIN" "$d/$t" >/dev/null 2>&1; then
+        ok "armv7 qemu $t"
+      else
+        bad "armv7 qemu $t"
+      fi
+    done
+    for r in 0 1 2; do
+      if $ARMV7_CC_CMD -std=c11 $W -O2 $A1 -D_HOT_TIME_BITS=$r -o "$d/rung$r" tests/test_rungs.c src/hot.c src/hotext.c >/dev/null 2>&1 \
+         && nice -n 10 "$QEMU_ARM_BIN" "$d/rung$r" >/dev/null 2>&1; then
+        ok "armv7 qemu rung $r (_HOT_TIME_BITS=$r)"
+      else
+        bad "armv7 qemu rung $r"
+      fi
+    done
+    if $ARMV7_CC_CMD -std=c11 $W -O2 $A1 -D_HOT_TIME_BITS=2 -o "$d/hotmigrate.real" tools/hotmigrate.c src/hot.c src/hotwire.c src/hotstore.c src/hotext.c >/dev/null 2>&1 \
+       && $ARMV7_CC_CMD -std=c11 $W -O2 $A1 -o "$d/test_migrate" tests/test_migrate.c >/dev/null 2>&1; then
+      mkwrap "$d/hotmigrate.real" "$d/hotmigrate"
+      if HOTMIGRATE="$d/hotmigrate" nice -n 10 "$QEMU_ARM_BIN" "$d/test_migrate" >/dev/null 2>&1; then ok "armv7 qemu test_migrate (T15)"; else bad "armv7 qemu test_migrate"; fi
+    else bad "armv7 qemu test_migrate build"; fi
+    if $ARMV7_CC_CMD -std=c11 $W -O2 $A1 -o "$d/hotmanifest.real" tools/hotmanifest.c >/dev/null 2>&1 \
+       && $ARMV7_CC_CMD -std=c11 $W -O2 $A1 -o "$d/test_manifest" tests/test_manifest.c >/dev/null 2>&1; then
+      mkwrap "$d/hotmanifest.real" "$d/hotmanifest"
+      if HOTMANIFEST="$d/hotmanifest" nice -n 10 "$QEMU_ARM_BIN" "$d/test_manifest" >/dev/null 2>&1; then ok "armv7 qemu test_manifest (T18)"; else bad "armv7 qemu test_manifest"; fi
+    else bad "armv7 qemu test_manifest build"; fi
+    if $ARMV7_CC_CMD -std=c11 $W -O2 $A1 -D_HOT_TIME_BITS=2 -o "$d/hotproxy.real" tools/hotproxy.c tools/hotproxy_core.c src/hot.c src/hotwire.c src/hotstore.c src/hotext.c >/dev/null 2>&1 \
+       && $ARMV7_CC_CMD -std=c11 $W -O2 $A1 -D_HOT_TIME_BITS=2 -o "$d/test_proxy" tests/test_proxy.c tools/hotproxy_core.c src/hot.c src/hotwire.c src/hotstore.c src/hotext.c >/dev/null 2>&1; then
+      mkwrap "$d/hotproxy.real" "$d/hotproxy"
+      if HOTPROXY="$d/hotproxy" nice -n 10 "$QEMU_ARM_BIN" "$d/test_proxy" >/dev/null 2>&1; then ok "armv7 qemu test_proxy (T19)"; else bad "armv7 qemu test_proxy"; fi
+    else bad "armv7 qemu test_proxy build"; fi
+  fi
+  rm -rf "$d"
+else
+  skip "armv7 qemu leg (needs qemu-arm + armv7 cross toolchain; set HOT_ARMV7_CC or HOT_ARMV7_SYSROOT)"
+fi
+
+step "A5 matrix legs: aarch64 / native cross-arch note"
 case "$ARCH" in
-  aarch64|arm64|armv7*|armv8*)
+  aarch64|arm64)
+    ok "native $ARCH leg covered by native run above (real hardware)"
+    ;;
+  armv7*|armv8*)
     ok "native $ARCH leg covered by native run above (real hardware)"
     ;;
   *)
-    skip "cross-arch — CI provider (docs/04-validation.md)"
+    skip "aarch64 cross-arch — CI provider (docs/04-validation.md); aarch64 verified on real hardware (OpenBSD/dada)"
     ;;
 esac
 
