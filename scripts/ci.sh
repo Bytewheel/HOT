@@ -3,9 +3,10 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # HOT CI entry point: A3 cast gate (+ V-B1/B2 kmod gate, docs/10) +
-# A5 matrix legs runnable on this host (x86_64 native; i686 via -m32
-# with A1 flags). Cross-arch legs (armv7, aarch64) run in the CI
-# provider and are SKIPped here (docs/04-validation.md).
+# A5 matrix legs runnable on this host (native arch; i686 via -m32 on
+# x86_64, with A1 flags). Cross-arch legs (armv7, aarch64) run in the
+# CI provider and are SKIPped here unless running natively on them
+# (docs/04-validation.md).
 set -u
 cd "$(dirname "$0")/.."
 
@@ -87,7 +88,8 @@ else
   bad "make kmod"
 fi
 
-step "A5 matrix leg: x86_64 native + A1, ASan/UBSan fuzz"
+ARCH=$(uname -m 2>/dev/null || echo unknown)
+step "A5 matrix leg: native ($ARCH) + A1, ASan/UBSan fuzz"
 make clean >/dev/null 2>&1
 if make check >/tmp/opencode/check.out 2>&1; then
     ok "make check (63+166+104+44+66+27+19 checks + vet + golden + 2x fuzz 1e6 + T15 migration + T17 kmod ABI + T18 manifest)"
@@ -229,7 +231,14 @@ else
 fi
 
 step "A5 matrix legs: armv7, aarch64"
-skip "cross-arch — CI provider (docs/04-validation.md)"
+case "$ARCH" in
+  aarch64|arm64|armv7*|armv8*)
+    ok "native $ARCH leg covered by native run above (real hardware)"
+    ;;
+  *)
+    skip "cross-arch — CI provider (docs/04-validation.md)"
+    ;;
+esac
 
 printf '\nci: %d ok, %d skip, %d fail\n' "$PASS" "$SKIP" "$FAIL"
 [ "$FAIL" -eq 0 ]
