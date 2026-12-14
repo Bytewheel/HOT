@@ -122,7 +122,7 @@ can never be confused with true 64-bit time. Normative spec:
 
 `make gate` = A3 cast gate + K1/K2 kmod gate. `make check` runs the
 library (63 checks), wire (166), storage (104), extension (44),
-migration (66), kmod ABI (27), and manifest (19) suites + spec
+migration (66), kmod ABI (27), manifest (19), and proxy (135) suites + spec
 evidence + golden fixtures + fuzz (two harnesses) under ASan/UBSan;
 `make kmod` builds the `hot_time` module where kernel headers exist
 (SKIP elsewhere); `scripts/ci.sh` adds the i686 leg (incl. i686-built
