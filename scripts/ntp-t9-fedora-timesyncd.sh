@@ -218,6 +218,7 @@ check_fedora() {
   # T9-critical: detect era/epoch rejection (loud failure, no silent wrong lock)
   if grep -q "Invalid reply.*before epoch" "$log"; then
     ok "$name: timesyncd LOUDLY rejected NTP reply as before-epoch (no silent wrong lock) [T9 finding]"
+    info "$name: root cause: timesyncd-manager.c rejects NTP sec < TIME_EPOCH+OFFSET_1900_1970 (no era disambiguation)"
   fi
   if grep -q "Packet count: 0" "$log"; then
     info "$name: packet count 0 (no accepted NTP reply)"

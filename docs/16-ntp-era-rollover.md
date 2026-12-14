@@ -94,19 +94,26 @@ virtio-net socket netdev.
   reply with **`Invalid reply, returned times before epoch. Ignoring.`**
   (Packet count 0, not synchronized). Loud rejection (no silent wrong
   lock) but **failed to resync**.
-- **T9 finding:** systemd-timesyncd (Fedora 41) appears to mis-handle the
-  NTP era-1 timestamp at the 2036 rollover as pre-epoch. Same server/time
-  was accepted by chrony, busybox ntpd, and portable-openntpd. Needs
-  upstream confirmation and a fixed-version retest; treat as a real
-  rollout risk for systemd-timesyncd systems near 2036.
+- **Root cause (confirmed, systemd main as of 2026-12-14):**
+  `src/timesync/timesyncd-manager.c` rejects replies when
+  `be32toh(ntpmsg.recv_time.sec) < TIME_EPOCH + OFFSET_1900_1970` (i.e.
+  NTP seconds < 1970 in era 0). At the 2036 NTP era rollover the 32-bit
+  NTP seconds field wraps to small values (valid era 1), so the check
+  misclassifies them as pre-epoch. No era disambiguation is applied.
+- **Impact:** systemd-timesyncd cannot sync across the 2036 NTP era
+  rollover (fails loud; no silent wrong lock). Same server/time accepted
+  by chrony, busybox ntpd, and portable-openntpd.
+- **Mitigation/workaround:** use chrony or openntpd on systems that must
+  survive 2036 rollover; track systemd upstream fix (era-aware NTP
+  timestamp validation) and retest with fixed version.
 
 ## Remaining operational validation
 
-1. **systemd-timesyncd follow-up**: Fedora 41 timesyncd rejected the
-   2036-era server reply as "before epoch" (loud, no wrong lock, but no
-   resync). Reproduce on current systemd versions, confirm root cause,
-   and track upstream fix/retest. This is a rollout risk for
-   systemd-timesyncd hosts near 2036.
+1. **systemd-timesyncd upstream fix/retest**: root cause confirmed in
+   systemd main (`timesyncd-manager.c` hardcodes NTP-era-0 epoch check;
+   2036 era-1 seconds wrap small and are rejected as "before epoch").
+   Track upstream fix (era-aware validation) and retest fixed systemd.
+   Mitigation: prefer chrony/openntpd on 2036-exposed hosts until fixed.
 2. **OpenBSD ntpd (base)**: portable-openntpd (same lineage) passes all
    3 cases (see evidence). The OpenBSD 7.7 miniroot harness
    (`scripts/ntp-t9-openbsd.sh`) proves OpenBSD boots at 2036 RTC and
