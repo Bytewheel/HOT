@@ -142,6 +142,10 @@ ntp-t9-fedora:
 ntp-t9-openbsd:
 	scripts/ntp-t9-openbsd.sh
 
+# T9: portable-openntpd rollover test (OpenBSD ntpd lineage)
+ntp-t9-openntpd: $(LIB)
+	scripts/ntp-t9-openntpd.sh
+
 golden: tests/golden_hot
 	./tests/golden_hot
 

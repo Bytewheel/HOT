@@ -102,6 +102,7 @@ can never be confused with true 64-bit time. Normative spec:
 | `scripts/ntp-t9-busybox.sh` | T9 busybox ntpd rollover test (modem daemon class, QEMU) |
 | `scripts/ntp-t9-fedora-timesyncd.sh` | T9 systemd-timesyncd rollover test (Fedora cloud QEMU) |
 | `scripts/ntp-t9-openbsd.sh` | T9 OpenBSD ntpd rollover test (dada daemon class, QEMU, best-effort) |
+| `scripts/ntp-t9-openntpd.sh` | T9 portable-openntpd rollover test (OpenBSD ntpd lineage, QEMU) |
 | `scripts/cast-gate.sh` | A3 gate: refuse narrowing casts of time values (allow-marker escape) |
 | `scripts/kmod-gate.sh` | V-B1/B2 gates: K1 legacy-call ban + K2 width-varying ABI types in kmod code (`docs/10`) |
 | `scripts/ci.sh` | A5 matrix entry point: gate + x86_64/i686 legs + `_HOT_TIME_BITS` rungs + T16 audit self-tests + clang-tidy |

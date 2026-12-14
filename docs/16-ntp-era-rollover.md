@@ -78,6 +78,17 @@ virtio-net socket netdev.
 - dead/epoch RTC (1970): `setting time to 2036-02-07 06:28:25 UTC
   (offset +2085978496.832412s)`, rc=0 — resync correct. No silent wrong lock.
 
+### portable-openntpd / OpenBSD ntpd lineage (`scripts/ntp-t9-openntpd.sh`, `make ntp-t9-openntpd`)
+- correct RTC (2036): peer valid, replies received (small offset), clock
+  near 2036.
+- dead RTC (2020): `set local clock to Thu Feb  7 06:28:28 UTC 2036
+  (offset 508141698.339151s)` — resync correct.
+- dead/epoch RTC (1970): `set local clock to Thu Feb  7 06:28:27 UTC 2036
+  (offset 2085978497.074347s)` — resync correct. No silent wrong lock.
+- Note: portable-openntpd requires `trusted` server (or constraints) to
+  set time; without it, it queries but refuses to adjust (loud refusal).
+  Harness uses `server 10.0.2.1 trusted`.
+
 ### systemd-timesyncd / Fedora 41 (`scripts/ntp-t9-fedora-timesyncd.sh`, `make ntp-t9-fedora`)
 - correct RTC (2036): timesyncd sent NTP request to 10.0.2.1 but rejected
   reply with **`Invalid reply, returned times before epoch. Ignoring.`**
@@ -85,9 +96,9 @@ virtio-net socket netdev.
   lock) but **failed to resync**.
 - **T9 finding:** systemd-timesyncd (Fedora 41) appears to mis-handle the
   NTP era-1 timestamp at the 2036 rollover as pre-epoch. Same server/time
-  was accepted by chrony and busybox ntpd. Needs upstream confirmation and
-  a fixed-version retest; treat as a real rollout risk for systemd-timesyncd
-  systems near 2036.
+  was accepted by chrony, busybox ntpd, and portable-openntpd. Needs
+  upstream confirmation and a fixed-version retest; treat as a real
+  rollout risk for systemd-timesyncd systems near 2036.
 
 ## Remaining operational validation
 
@@ -96,12 +107,11 @@ virtio-net socket netdev.
    resync). Reproduce on current systemd versions, confirm root cause,
    and track upstream fix/retest. This is a rollout risk for
    systemd-timesyncd hosts near 2036.
-2. **OpenBSD ntpd** (dada deployed daemon): confirm 2036-era behavior on
-   a representative OpenBSD QEMU image (config not changed by HOT).
-   Harness: `scripts/ntp-t9-openbsd.sh` boots OpenBSD 7.7 miniroot at
-   2036 RTC via serial console automation (verified: reaches shell, `date`
-   shows 2036). The miniroot ramdisk does not include `ntpd`; a full ntpd
-   test needs an installed OpenBSD image (autoinstall) or portable-openntpd.
+2. **OpenBSD ntpd (base)**: portable-openntpd (same lineage) passes all
+   3 cases (see evidence). The OpenBSD 7.7 miniroot harness
+   (`scripts/ntp-t9-openbsd.sh`) proves OpenBSD boots at 2036 RTC and
+   gives a serial-automation path; a full base-`ntpd` sync test still needs
+   an installed OpenBSD image (autoinstall) because miniroot lacks ntpd.
 3. **NTP-consuming code paths** (other ByteWheel products): audit to
    ensure 64-bit-safe timestamps and declared era bounds for 32-bit NTP
    seconds; no guessing. (Initial scan of ByteWheel tree found no
@@ -110,8 +120,9 @@ virtio-net socket netdev.
    where QEMU is available.
 
 Completed by these QEMU harnesses: chrony server+client exchange,
-chrony normal step/slew, busybox ntpd step (modem class), Fedora
-timesyncd probe (finding recorded).
+chrony normal step/slew, busybox ntpd step (modem class),
+portable-openntpd step (OpenBSD ntpd lineage), Fedora timesyncd probe
+(finding recorded), OpenBSD 7.7 2036-RTC boot proof.
 
 No HOT encoding change is required for NTP; the gap is
 integration/validation/ops.
