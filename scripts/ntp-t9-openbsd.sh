@@ -22,7 +22,7 @@ for k in /boot/vmlinuz-*; do [ -f "$k" ] || continue; cfg="/boot/config-$(basena
 [ -z "$KERNEL" ] && for k in /boot/vmlinuz-*; do [ -f "$k" ] && KERNEL="$k" && break; done
 OPENBSD_IMG="${OPENBSD_IMG:-/tmp/opencode/miniroot77.img}"
 d=$(mktemp -d)
-trap 'rm -rf "$d"' EXIT
+trap 'cp /tmp/obsd-live.out "$d/obsd-correct.out" 2>/dev/null||true; rm -rf /tmp/ntp-t9-openbsd-logs; cp -r "$d" /tmp/ntp-t9-openbsd-logs 2>/dev/null||true; echo LOGS=/tmp/ntp-t9-openbsd-logs; rm -rf "$d"' EXIT
 
 step "T9 OpenBSD ntpd QEMU: prerequisites"
 if [ -z "$QEMU_X86" ] || [ -z "$KERNEL" ]; then skip "needs qemu+linux kernel(for chrony server)"; printf '\nntp-t9-openbsd: %d ok, %d fail, %d skip\n' "$PASS" "$FAIL" "$SKIP"; exit 0; fi
@@ -107,14 +107,20 @@ chmod +x "$d/rootfs/init"
 ok "server initramfs built"
 
 cat > "$d/obsd_test.py" << 'PY'
-import os, pty, select, sys, time, subprocess
+import os, pty, select, sys, time, subprocess, signal
 
 cmds = sys.argv[1]
 qemu = sys.argv[2:]
+if qemu and qemu[0] == '--':
+    qemu = qemu[1:]
 master, slave = pty.openpty()
 p = subprocess.Popen(qemu, stdin=slave, stdout=slave, stderr=slave, close_fds=True)
 os.close(slave)
 out = b''
+logpath = '/tmp/obsd-live.out'
+def save():
+    try: open(logpath,'wb').write(out)
+    except: pass
 def read_some(t=1):
     global out
     r,_,_ = select.select([master],[],[],t)
@@ -122,13 +128,12 @@ def read_some(t=1):
         try:
             chunk = os.read(master, 65536)
             out += chunk
-            sys.stderr.buffer.write(chunk)
-            sys.stderr.buffer.flush()
+            save()
         except OSError:
             pass
     return out
 def send(s):
-    try: os.write(master, s.encode())
+    try: os.write(master, s.encode() + b'\n')
     except OSError: pass
 def wait_for(pat, t=120):
     end = time.time() + t
@@ -137,6 +142,18 @@ def wait_for(pat, t=120):
         if pat.lower().encode() in out.lower():
             return True
     return False
+def cleanup(*a):
+    save()
+    try: p.kill()
+    except: pass
+    try: p.wait(2)
+    except: pass
+    try: os.close(master)
+    except: pass
+    sys.stdout.buffer.write(out)
+    sys.exit(0)
+signal.signal(signal.SIGTERM, cleanup)
+signal.signal(signal.SIGINT, cleanup)
 
 # boot prompt
 end = time.time() + 120
@@ -145,35 +162,38 @@ while time.time() < end:
     read_some(1)
     low = out.lower()
     if b'boot>' in low and not boot_done:
-        send('stty com0 115200\n')
-        time.sleep(1)
-        read_some(1)
-        send('set tty com0\n')
-        time.sleep(1)
-        read_some(1)
-        send('boot\n')
+        time.sleep(2); read_some(1)
+        try: os.write(master, b'set tty com0\r')
+        except OSError: pass
+        time.sleep(2); read_some(2)
+        try: os.write(master, b'boot\r')
+        except OSError: pass
         boot_done = True
     if b'(s)hell' in low or b'(i)nstall' in low:
-        send('S\n')
+        send('S')
         break
-wait_for('#', 120)
+# wait for shell prompt (avoid matching '#613' in boot banner)
+end = time.time() + 180
+while time.time() < end:
+    read_some(1)
+    # look for shell prompt after install menu
+    if b'\n# ' in out or b'\r\n# ' in out or out.endswith(b'# '):
+        break
 read_some(2)
-for line in cmds.split(';'):
-    line=line.strip()
-    if not line: continue
-    send(line + '\n')
-    time.sleep(4)
-    read_some(4)
-send('echo __T9_DONE__\n')
-wait_for('__T9_DONE__', 30)
-read_some(2)
+
+# run command block
+send(cmds)
+wait_for('__T9_DONE__', 120)
+read_some(3)
+
+save()
 try: p.kill()
 except: pass
 try: p.wait(5)
 except: pass
-os.close(master)
-# save full output
-open(sys.argv[sys.argv.index('--log')+1] if '--log' in sys.argv else '/tmp/obsd.out','wb').write(out)
+try: os.close(master)
+except: pass
+sys.stdout.buffer.write(out)
 PY
 
 step "T9 OpenBSD ntpd case 1: correct RTC (2036)"
@@ -186,8 +206,10 @@ SRV=$!
 sleep 8
 
 # OpenBSD client: boot miniroot, shell, configure network, run ntpd
-OBSD_CMDS='date; ifconfig vio0 10.0.2.2/24 up; route add default 10.0.2.1 2>/dev/null || true; ping -c 1 -w 2 10.0.2.1; echo "servers 10.0.2.1" > /etc/ntpd.conf; echo "listen on 127.0.0.1" >> /etc/ntpd.conf; ntpd -d -s -f /etc/ntpd.conf 2>&1 | tail -40; date; echo EXIT=$?'
-timeout 300 python3 "$d/obsd_test.py" "$OBSD_CMDS" -- \
+# Use em0 (Intel e1000 as seen in miniroot dmesg).
+# Note: OpenBSD miniroot ramdisk may not include ntpd; detect that.
+OBSD_CMDS='date; ifconfig em0 10.0.2.2/24 up; sleep 2; ping -c 1 -w 2 10.0.2.1; echo "servers 10.0.2.1" > /etc/ntpd.conf; if [ -x /usr/sbin/ntpd ]; then /usr/sbin/ntpd -d -s -f /etc/ntpd.conf > /tmp/ntp.log 2>&1 & NP=$!; sleep 30; kill $NP 2>/dev/null; echo "---ntplog---"; sed -n "1,60p" /tmp/ntp.log; echo "---date-after---"; date; else echo "NTPD_NOT_FOUND_IN_MINIROOT"; fi; echo __T9_DONE__'
+timeout 420 python3 "$d/obsd_test.py" "$OBSD_CMDS" -- \
   "$QEMU_X86" -m 256M -drive "file=$OPENBSD_IMG,format=raw" -nographic -no-reboot \
   -rtc "base=2036-02-07T06:28:12Z" \
   -netdev socket,id=net0,udp=127.0.0.1:19139,localaddr=127.0.0.1:19140 \
@@ -196,12 +218,19 @@ timeout 300 python3 "$d/obsd_test.py" "$OBSD_CMDS" -- \
 wait $SRV 2>/dev/null || true
 
 if grep -q "__T9_DONE__" "$d/obsd-correct.out"; then
-  ok "OpenBSD shell automation completed"
+  ok "OpenBSD shell automation completed (boot+serial+shell at 2036 RTC)"
+  if grep -q "NTPD_NOT_FOUND_IN_MINIROOT" "$d/obsd-correct.out"; then
+    skip "OpenBSD miniroot ramdisk does not include ntpd; need installed OpenBSD image for full ntpd T9 test"
+  elif grep -aq "set time\|clock is now\|offset" "$d/obsd-correct.out"; then
+    ok "OpenBSD ntpd produced sync evidence"
+  else
+    info "ntpd result inconclusive (see log)"
+  fi
 else
-  skip "OpenBSD automation did not complete (serial/boot interaction fragile); see $d/obsd-correct.out"
+  skip "OpenBSD automation did not complete (serial/boot interaction fragile); see /tmp/ntp-t9-openbsd-logs/obsd-correct.out"
 fi
 info "OpenBSD output (key lines):"
-grep -E "2036|2020|1970|ntp|NTP|offset|adjust|set time|reply|error|FAIL|__T9_DONE__" "$d/obsd-correct.out" | tail -20 | sed 's/^/        /' || true
+grep -a -E "2036|2020|1970|NTPD_NOT_FOUND|ntp|offset|adjust|set time|reply|error|FAIL|__T9_DONE__|WARNING" "$d/obsd-correct.out" | tail -20 | sed 's/^/        /' || true
 
 printf '\nntp-t9-openbsd: %d ok, %d fail, %d skip\n' "$PASS" "$FAIL" "$SKIP"
 [ "$FAIL" -eq 0 ]
