@@ -75,11 +75,11 @@ tests/test_migrate: tests/test_migrate.c
 tests/test_manifest: tests/test_manifest.c
 	$(CC) $(ALL_CFLAGS) $(CPPFLAGS) -o $@ tests/test_manifest.c
 
-# T19 proxy rig (docs/13): the pure core linked with the library; the
-# socket legs join when tools/hotproxy lands (implementation step 2)
+# T19 proxy rig (docs/13): pure core linked with the library plus the
+# end-to-end socket rig (drives the real hotproxy binary via HOTPROXY)
 tests/test_proxy: tests/test_proxy.c tools/hotproxy_core.c $(LIB) \
-                 include/hot/proxy.h include/hot/time.h
-	$(CC) $(ALL_CFLAGS) $(CPPFLAGS) -o $@ tests/test_proxy.c \
+                 include/hot/proxy.h include/hot/time.h include/hot/wire.h include/hot/ext.h
+	$(CC) $(ALL_CFLAGS) -D_HOT_TIME_BITS=2 $(CPPFLAGS) -o $@ tests/test_proxy.c \
 	    tools/hotproxy_core.c $(LIB)
 
 # T17 kmod ABI rig (docs/10): dual-mode header + pure core compiled as

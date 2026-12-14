@@ -24,18 +24,20 @@ storage v2, tests T11–T14 + fuzz + golden, CI rungs 0/1/2. Stage 5
 `--restore` (rules M1–M10) — plus the audit scripts
 `scripts/fs-audit.sh` (E1), `scripts/schema-audit.sh` (E2),
 `scripts/archive-audit.sh` (E4); tests T15/T16. Stage 6 (kernel +
-artifact inventory, per normative `docs/10`/`docs/11`): the kernel
-clock piece — `include/hot/kmod.h` dual-mode ABI header,
-`kmod/hot_time_core.c` pure core + `kmod/hot_time.c` misc-device
-wrapper (`make kmod`, SKIP-safe without kernel headers), K1/K2 gates
-(`scripts/kmod-gate.sh`), T17; and `tools/hotmanifest` — inventories
-and classifies a tree's ELF artifacts and shebang scripts
-(width/kind/libc/timeabi/class per rules N1–N10) with `--strict` as
-the A4/C1 sign-off, T18 (worked example byte-exact). F4 translating
-proxies pending. `make check` runs the full gate — all suites green
-on x86_64 and i686 (`-m32 -D_TIME_BITS=64`). Stage 0
-audit of this host: PASS (`docs/01`). Remaining stages per rollout
-order.
+artifact inventory + translating proxy, per normative
+`docs/10`/`docs/11`/`docs/13`): the kernel clock piece —
+`include/hot/kmod.h` dual-mode ABI header, `kmod/hot_time_core.c` pure
+core + `kmod/hot_time.c` misc-device wrapper (`make kmod`, SKIP-safe
+without kernel headers), K1/K2 gates (`scripts/kmod-gate.sh`), T17;
+`tools/hotmanifest` — inventories and classifies a tree's ELF artifacts
+and shebang scripts (width/kind/libc/timeabi/class per rules N1–N10)
+with `--strict` as the A4/C1 sign-off, T18 (worked example byte-exact);
+and `tools/hotproxy` — the F4 translating proxy that contains
+unpatchable 32-bit-time peers behind an explicit era/policy boundary
+(L4 demo codec, P1–P10, never guesses, never silently truncates), with
+T19 end-to-end rig. `make check` runs the full gate — all suites green
+on x86_64 and i686 (`-m32 -D_TIME_BITS=64`). Stage 0 audit of this host:
+PASS (`docs/01`). Remaining stages per rollout order.
 
 ## The HOT compat bit
 
@@ -85,6 +87,9 @@ can never be confused with true 64-bit time. Normative spec:
 | `kmod/` | stage-6 kernel piece: `hot_time_core.c` pure core + `hot_time.c` misc-device wrapper (`docs/10`) |
 | `tools/hotmigrate.c` | stage-5 migration tool (E3): legacy state files → storage v2, backup/restore |
 | `tools/hotmanifest.c` | stage-6 artifact manifest (A4/C1): ELF + script inventory, classification N1–N10, `--strict` sign-off (`docs/11`) |
+| `tools/hotproxy.c` | stage-6 translating proxy (F4): sockets+CLI around the pure core (`docs/13`) |
+| `tools/hotproxy_core.c` | proxy pure core: L4 codec, era resolution, output policies, audit renderer (`docs/13`) |
+| `include/hot/proxy.h` | proxy core API (era modes, policies, L4 codec, audit) (`docs/13`) |
 | `Makefile` | build + `make check`/`fuzz`/`golden`/`gate`/`ci`; A1 flags (`_TIME_BITS=64`) on by default |
 | `scripts/host-audit.sh` | runnable host capability probe (see `docs/01`) |
 | `scripts/cast-gate.sh` | A3 gate: refuse narrowing casts of time values (allow-marker escape) |
@@ -100,6 +105,7 @@ can never be confused with true 64-bit time. Normative spec:
 | `tests/test_migrate.c` | T15: drives `tools/hotmigrate` — worked example byte-exact, refusals, restore, determinism |
 | `tests/test_kmod.c` | T17: kmod ABI rig — command/payload layout, GET32/GET64 semantics, status line, at both widths (`docs/10`) |
 | `tests/test_manifest.c` | T18: drives `tools/hotmanifest` — worked example byte-exact, mixed link, strict 2→0, determinism, edge artifacts (`docs/11`) |
+| `tests/test_proxy.c` | T19: proxy core + end-to-end socket rig driving `tools/hotproxy` — worked examples, era/policy modes, v1 refusal, v3 frac-dropped, malformed/truncated refusal (`docs/13`) |
 | `tests/test_rungs.c` | X11 ladder: one consumer source compiled at `_HOT_TIME_BITS` 0/1/2 |
 | `tests/fuzz_hot.c` | T3 decode-fuzz harness (ASan/UBSan, deterministic PRNG) |
 | `tests/fuzz_ext.c` | T3 extension: 12/16-byte record fuzz (ASan/UBSan) |
@@ -120,7 +126,7 @@ migration (66), kmod ABI (27), and manifest (19) suites + spec
 evidence + golden fixtures + fuzz (two harnesses) under ASan/UBSan;
 `make kmod` builds the `hot_time` module where kernel headers exist
 (SKIP elsewhere); `scripts/ci.sh` adds the i686 leg (incl. i686-built
-`hotmigrate`/`hotmanifest` driven by T15/T18), the `_HOT_TIME_BITS`
+`hotmigrate`/`hotmanifest`/`hotproxy` driven by T15/T18/T19), the `_HOT_TIME_BITS`
 rungs 0/1/2 with X11 gating checks, the E1/E2/E4 audit self-tests
 (T16), and clang-tidy. `scripts/host-audit.sh`
 exit 0 = no blocking findings for 64-bit time readiness.

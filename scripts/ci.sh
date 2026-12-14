@@ -185,6 +185,18 @@ if cc -m32 -D_TIME_BITS=64 -D_FILE_OFFSET_BITS=64 -x c -o "$d/probe" - <<< 'int 
   else
     bad "i686 test_manifest"
   fi
+  # T19 proxy rig (docs/13): i686-built hotproxy driven by the same
+  # test binary; frames are fixed-width so the i686 tool must produce
+  # byte-identical audit lines and L4/wire frames (K4/N3 discipline).
+  if cc -m32 -std=c11 $W -O2 $A1 -D_HOT_TIME_BITS=2 -o "$d/hotproxy32" \
+       tools/hotproxy.c tools/hotproxy_core.c src/hot.c src/hotwire.c src/hotstore.c src/hotext.c \
+     && cc -m32 -std=c11 $W -O2 $A1 -D_HOT_TIME_BITS=2 -o "$d/test_proxy32" \
+       tests/test_proxy.c tools/hotproxy_core.c src/hot.c src/hotwire.c src/hotstore.c src/hotext.c \
+     && HOTPROXY="$d/hotproxy32" "$d/test_proxy32" >/dev/null 2>&1; then
+    ok "i686 test_proxy (T19 drives i686 hotproxy)"
+  else
+    bad "i686 test_proxy"
+  fi
   if cc -m32 -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -O2 $A1 -o "$d/fuzz32" tests/fuzz_hot.c src/hot.c src/hotwire.c src/hotstore.c 2>/dev/null \
       && ASAN_OPTIONS=detect_leaks=0 "$d/fuzz32" 100000 >/dev/null 2>&1; then
     ok "i686 fuzz ASan/UBSan (1e5)"
@@ -205,7 +217,7 @@ rm -rf "$d"
 step "A3 typed coverage: clang-tidy bugprone-narrowing-conversions"
 if command -v clang-tidy >/dev/null 2>&1; then
   if clang-tidy --checks='-*,bugprone-narrowing-conversions' --warnings-as-errors='*' \
-       src/hot.c src/hotwire.c src/hotstore.c src/hotext.c tools/hotmigrate.c tools/hotmanifest.c kmod/hot_time_core.c tests/test_hot.c tests/test_wire.c tests/test_store.c tests/test_ext.c tests/test_migrate.c tests/test_kmod.c tests/test_manifest.c tests/test_rungs.c tests/fuzz_hot.c tests/fuzz_ext.c tests/golden_hot.c -- \
+       src/hot.c src/hotwire.c src/hotstore.c src/hotext.c tools/hotmigrate.c tools/hotmanifest.c tools/hotproxy.c tools/hotproxy_core.c kmod/hot_time_core.c tests/test_hot.c tests/test_wire.c tests/test_store.c tests/test_ext.c tests/test_migrate.c tests/test_kmod.c tests/test_manifest.c tests/test_proxy.c tests/test_rungs.c tests/fuzz_hot.c tests/fuzz_ext.c tests/golden_hot.c -- \
        -std=c11 -D_HOT_TIME_BITS=2 $A1 >/tmp/opencode/tidy.out 2>&1; then
     ok "clang-tidy clean"
   else

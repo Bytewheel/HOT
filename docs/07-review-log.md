@@ -171,6 +171,33 @@ compat-layer spec (`tests/spec_vet.c`, all 11 checks passing).
   driving an elf32-built tool over the same tree byte-identically
   (width is the ELF's `EI_CLASS`, never the host's — N3/K4 two
   views). CI: 29 ok / 1 skip / 0 fail.
+- Stage 6, F4 piece (2026-11-03): translating proxy landed per the
+  normative `docs/13-translating-proxy.md` (docs first — Q9). The
+  implementation follows the T17/T18 "pure core + wrapper" split:
+  `include/hot/proxy.h` + `tools/hotproxy_core.c` hold the pure
+  decisions (L4 demo codec, declared era resolution — fixed /
+  bounded / anchored-to-now, output policies error/saturate/wrap,
+  deterministic audit rendering) with no sockets/clock/globals;
+  `tools/hotproxy.c` is the socket+CLI wrapper (one HOT-side
+  connection per run, HELLO v2..v3 + CAPS, exit codes 0/1/2/3). The
+  proxy translates representations only (P1: never corrects time),
+  always tags legacy epochs (P2), refuses ambiguity/version/invalid
+  frames loudly and aborts the pair (P5/P6/P9), and emits one
+  deterministic audit line per decision (P7). T19: core assertions pin
+  every docs/13 worked-example byte/decision (L4 frames, era modes
+  incl. bounded ambiguity and anchored window, out policies
+  error/saturate/wrap, audit grammar incl. frac-dropped/refusals);
+  the end-to-end socket rig drives the real binary (HOTPROXY override)
+  over loopback against an in-test L4 peer and verifies the saturate
+  worked example end-to-end (both legs + audit + exit 0), error
+  refusal/exit 2 with nothing forwarded, wrap value (-2147483643) and
+  audit, v1 HELLO refusal (P6), bounded ambiguity refusal, malformed
+  L4 / truncated wire refusal with nothing forwarded, v3 session
+  (CAPS level=2 be=1 negotiated) with zero-fraction response and
+  `frac-dropped` on a nonzero-fraction crossing, anchored --window
+  resolution against the live clock, and determinism (identical
+  audit/frames across two runs). ci.sh wires the i686 leg (i686-built
+  hotproxy driven by T19) and clang-tidy covers the proxy sources.
 
 ## Remaining weaknesses
 
