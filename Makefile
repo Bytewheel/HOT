@@ -138,6 +138,10 @@ ntp-t9-busybox: $(LIB)
 ntp-t9-fedora:
 	scripts/ntp-t9-fedora-timesyncd.sh
 
+# T9: OpenBSD ntpd rollover test (dada daemon class, best-effort)
+ntp-t9-openbsd:
+	scripts/ntp-t9-openbsd.sh
+
 golden: tests/golden_hot
 	./tests/golden_hot
 

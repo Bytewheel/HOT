@@ -98,6 +98,8 @@ virtio-net socket netdev.
    systemd-timesyncd hosts near 2036.
 2. **OpenBSD ntpd** (dada deployed daemon): confirm 2036-era behavior on
    a representative OpenBSD QEMU image (config not changed by HOT).
+   Best-effort harness: `scripts/ntp-t9-openbsd.sh` (miniroot serial
+   automation; may need manual run).
 3. **NTP-consuming code paths** (other ByteWheel products): audit to
    ensure 64-bit-safe timestamps and declared era bounds for 32-bit NTP
    seconds; no guessing. (Initial scan of ByteWheel tree found no
