@@ -114,6 +114,10 @@ fuzz: tests/fuzz_hot tests/fuzz_ext
 gameday: $(LIB)
 	scripts/gameday.sh
 
+# Stage 8 / G3: local monitoring signal check (docs/14)
+monitor: $(LIB)
+	scripts/monitor-check.sh
+
 golden: tests/golden_hot
 	./tests/golden_hot
 
