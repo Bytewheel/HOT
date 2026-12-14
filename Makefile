@@ -118,6 +118,10 @@ gameday: $(LIB)
 monitor: $(LIB)
 	scripts/monitor-check.sh
 
+# T9: NTP era-rollover drill (docs/00, docs/04 T9)
+ntp-drill: $(LIB)
+	scripts/ntp-era-drill.sh
+
 golden: tests/golden_hot
 	./tests/golden_hot
 

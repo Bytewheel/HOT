@@ -96,6 +96,7 @@ can never be confused with true 64-bit time. Normative spec:
 | `scripts/host-audit.sh` | runnable host capability probe (see `docs/01`) |
 | `scripts/gameday.sh` | stage-7 T1 2038 GameDay harness (wrap step-through + QEMU RTC boot) |
 | `scripts/monitor-check.sh` | stage-8 G3 local monitoring signal check (read-only) |
+| `scripts/ntp-era-drill.sh` | T9 NTP era-rollover drill (HOT contract + optional host/VM checks) |
 | `scripts/cast-gate.sh` | A3 gate: refuse narrowing casts of time values (allow-marker escape) |
 | `scripts/kmod-gate.sh` | V-B1/B2 gates: K1 legacy-call ban + K2 width-varying ABI types in kmod code (`docs/10`) |
 | `scripts/ci.sh` | A5 matrix entry point: gate + x86_64/i686 legs + `_HOT_TIME_BITS` rungs + T16 audit self-tests + clang-tidy |
