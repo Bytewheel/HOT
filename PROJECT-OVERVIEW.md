@@ -367,3 +367,5 @@ normalized by guessing/clamping).
 - `docs/05-rollout.md` — staged rollout and risk register.
 - `docs/09-storage-migration.md` — migration contract.
 - `docs/10-kernel-time.md` / `docs/11-artifact-manifest.md` / `docs/13-translating-proxy.md` — stage-6 components.
+## Support
+* [buymeacoffee.com/burningserenity](https://buymeacoffee.com/burningserenity)
