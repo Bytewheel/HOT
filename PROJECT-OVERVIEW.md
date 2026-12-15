@@ -2,7 +2,7 @@
 
 ## What this project is
 
-HOT is a Y2038 remediation program for modern Linux systems. Its goal is to make
+HOT is a Y2038 remediation program for modern Unix-like systems. Its goal is to make
 64-bit Unix time work end-to-end, while keeping 32-bit-epoch data usable and
 unambiguous across the 2038 wrap.
 
@@ -42,6 +42,31 @@ Why this works:
   produce loud errors (`-HOT_EAMBIGUOUS` / refusal paths, depending on surface).
 
 Normative behavior is specified in `docs/03-compat-layer.md`.
+
+### Raw time word examples (compat bit on/off)
+
+Bit layout (64-bit word, shown as raw hex digits):
+
+- **compat bit OFF** (`0...`): plain 64-bit Unix seconds.
+- **compat bit ON** (`8...` / bit 63 set): `1 | era(31 bits) | legacy32(32 bits)`.
+  The low 32 bits carry the legacy 32-bit reading; `era` disambiguates it.
+
+| Instant (UTC) | Meaning | Raw 64-bit HOT word (hex digits) | Compat bit |
+|---|---|---:|:---:|
+| 2038-01-19T03:14:07Z (2147483647) | last signed-32 second | `0x000000007fffffff` | OFF |
+| 2038-01-19T03:14:07Z (2147483647) | same instant, compat-tagged era 0 | `0x800000007fffffff` | ON |
+| 2038-01-19T03:14:08Z (2147483648) | Y2038 boundary | `0x0000000080000000` | OFF |
+| 2038-01-19T03:14:08Z (2147483648) | same instant, compat-tagged era 1 | `0x8000000180000000` | ON |
+| 2038-01-19T03:14:13Z (2147483653) | 5 s past boundary | `0x0000000080000005` | OFF |
+| 2038-01-19T03:14:13Z (2147483653) | legacy 32-bit reading, compat-tagged era 1 | `0x8000000180000005` | ON |
+| 2036-02-07T06:28:16Z (2085978496) | NTP era rollover | `0x000000007c558180` | OFF |
+| 2036-02-07T06:28:16Z (2085978496) | same instant, compat-tagged era 0 | `0x800000007c558180` | ON |
+
+Reading the post-2038 compat example (`0x8000000180000005`): bit 63 is ON, era is
+`1`, low 32 bits are `0x80000005` (which is `-2147483643` if misread as signed
+32-bit). HOT decodes it as `era*2^32 + legacy32_signed = 4294967296 + (-2147483643)
+= 2147483653` — the true Unix second. A raw wrapped 32-bit reading without the
+declared era is ambiguous and is refused (`HOT_EAMBIGUOUS`), not guessed.
 
 ## What the repository contains
 
